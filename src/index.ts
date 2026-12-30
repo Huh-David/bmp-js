@@ -4,20 +4,21 @@ import { decodeRgb, decodeRgba } from "./output-format";
 
 export type {
   BmpBinaryInput,
-  DecodeColorOptions,
-  EncodeBitDepth,
   BmpImageData,
   BmpPaletteColor,
+  DecodeColorOptions,
   DecodeOptions,
   DecodedBmp,
   DecodedRgb,
+  EncodeBitDepth,
   EncodeOptions,
   EncodedBmp,
 } from "./types";
 export { BmpDecoder } from "./decoder";
 export { BmpEncoder } from "./encoder";
-export { encode, decode, decodeRgba, decodeRgb };
+export { decode, encode, decodeRgba, decodeRgb };
 
+/** Kept for `import bmp from`; new code should use the named exports. */
 const bmp = {
   encode,
   decode,

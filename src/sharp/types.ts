@@ -53,11 +53,16 @@ export interface EncodeBmpOptions {
 }
 
 export interface SharpFromBmpOptions {
+  /** Same as the `maxPixels` option of `decode`. */
+  maxPixels?: number;
   input: PixelSource;
   sharp?: SharpModule;
 }
 
 export type BmpSharpInput = PixelSource;
 export type DecodeForSharpInput = PixelSource;
-export type SharpModule = (typeof import("sharp"))["default"];
+/** `sharp` itself: the default export for ES modules, the module for CommonJS. */
+export type SharpModule = typeof import("sharp") extends { default: infer Default }
+  ? Default
+  : typeof import("sharp");
 export type SharpInstance = ReturnType<SharpModule>;

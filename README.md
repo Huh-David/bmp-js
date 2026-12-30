@@ -67,7 +67,7 @@ import { encode } from "@huh-david/bmp-js";
 
 const encoded = encode(
   {
-    data: rgbaLikeBytes,
+    data: abgrBytes, // same channel order as decode() returns
     width: 320,
     height: 200,
   },
@@ -99,6 +99,8 @@ import { decode } from "@huh-david/bmp-js";
 
 const decoded = decode(inputBytes, {
   toRGBA: true, // return RGBA instead of default ABGR
+  treat16BitAs15BitAlpha: true, // read RGB555 pixels as ARGB1555, the top bit is alpha
+  maxPixels: 20_000_000, // throw for larger images; default: 100 million
 });
 ```
 
@@ -183,8 +185,10 @@ Useful scripts:
 
 - `pnpm build`
 - `pnpm test`
+- `pnpm test:coverage`
 - `pnpm test:browser`
 - `pnpm test:watch`
+- `pnpm bench`: speed and correctness [compared with similar packages](https://github.com/Huh-David/bmp-js/tree/master/bench)
 - `pnpm lint`
 - `pnpm format`
 - `pnpm typecheck`

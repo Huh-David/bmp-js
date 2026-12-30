@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * crash at module evaluation if any Node import reaches this graph, so the
  * guarantee has to be asserted against the *built* output rather than `src`.
  *
- * Regression test for tsup's `shims: true`, which injected an eager
+ * Regression test for the bundler option `shims: true`, which injected an eager
  * `fileURLToPath(import.meta.url)` into the chunk shared with the sharp entry
  * and broke `import { decode } from "@huh-david/bmp-js"` on its own.
  */
@@ -52,15 +52,12 @@ function collectEntryGraph(entry: string): { file: string; source: string }[] {
 }
 
 describe.each([
-  // The ESM entry is the one that regressed: only it is code-split, so only it
-  // can inherit a shim from the chunk shared with the sharp entry.
-  { format: "esm", entry: mainEsm, chunked: true },
-  // The CJS entry is bundled standalone, so it has no chunk edges to follow.
-  { format: "cjs", entry: mainCjs, chunked: false },
-])("browser-safe main entry ($format)", ({ entry, chunked }) => {
+  { format: "esm", entry: mainEsm },
+  { format: "cjs", entry: mainCjs },
+])("browser-safe main entry ($format)", ({ entry }) => {
   const graph = existsSync(entry) ? collectEntryGraph(entry) : [];
 
-  it.skipIf(!existsSync(entry) || !chunked)("crawls beyond the entry itself", () => {
+  it.skipIf(!existsSync(entry))("crawls beyond the entry itself", () => {
     // Guards the test: a broken crawler would vacuously pass every assertion.
     expect(graph.length).toBeGreaterThan(1);
   });

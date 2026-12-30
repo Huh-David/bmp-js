@@ -1,24 +1,19 @@
-import { assertInteger } from "./binary";
-import type {
-  BmpImageData,
-  BmpPaletteColor,
-  EncodeBitDepth,
-  EncodeOptions,
-  EncodedBmp,
-} from "./types";
+import { FILE_HEADER_SIZE, INFO_HEADER_SIZE, rowStride } from "./binary";
+import type { BmpImageData, BmpPaletteColor, EncodeOptions, EncodedBmp } from "./types";
 
-const FILE_HEADER_SIZE = 14;
-const INFO_HEADER_SIZE = 40;
 const BYTES_PER_PIXEL_ABGR = 4;
-const SUPPORTED_BIT_DEPTHS = [1, 4, 8, 16, 24, 32] as const;
+const SUPPORTED_BIT_DEPTHS: readonly number[] = [1, 4, 8, 16, 24, 32];
+/** Bounds the memory of the color lookup for images with millions of distinct colors. */
+const MAX_CACHED_COLORS = 1 << 16;
 
-type SupportedBitDepth = (typeof SUPPORTED_BIT_DEPTHS)[number];
 type ResolvedEncodeOptions = Required<Pick<EncodeOptions, "orientation" | "bitPP">> & {
   palette: BmpPaletteColor[];
 };
 
-function isSupportedBitDepth(value: number): value is SupportedBitDepth {
-  return (SUPPORTED_BIT_DEPTHS as readonly number[]).includes(value);
+function assertPositiveInteger(name: string, value: number): void {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive integer`);
+  }
 }
 
 function normalizeEncodeOptions(qualityOrOptions?: number | EncodeOptions): ResolvedEncodeOptions {
@@ -37,25 +32,31 @@ function normalizeEncodeOptions(qualityOrOptions?: number | EncodeOptions): Reso
   };
 }
 
+/** @internal Use `encode`; exported for compatibility. */
 class BmpEncoder {
   private readonly pixelData: Uint8Array;
+  private readonly pixelView: DataView;
   private readonly width: number;
   private readonly height: number;
   private readonly options: ResolvedEncodeOptions;
   private readonly palette: BmpPaletteColor[];
-  private readonly exactPaletteIndex = new Map<number, number>();
+  private readonly paletteIndexByColor = new Map<number, number>();
 
   constructor(imgData: BmpImageData, options: ResolvedEncodeOptions) {
-    this.pixelData = imgData.data;
+    // JavaScript callers may pass a plain array.
+    const { data } = imgData;
+    this.pixelData = data.BYTES_PER_ELEMENT === 1 ? data : Uint8Array.from(data);
+    const { buffer, byteOffset, byteLength } = this.pixelData;
+    this.pixelView = new DataView(buffer, byteOffset, byteLength);
     this.width = imgData.width;
     this.height = imgData.height;
     this.options = options;
     this.palette = this.normalizePalette(options);
 
-    assertInteger("width", this.width);
-    assertInteger("height", this.height);
+    assertPositiveInteger("width", this.width);
+    assertPositiveInteger("height", this.height);
 
-    if (!isSupportedBitDepth(this.options.bitPP)) {
+    if (!SUPPORTED_BIT_DEPTHS.includes(this.options.bitPP)) {
       throw new Error(
         `Unsupported encode bit depth: ${this.options.bitPP}. Supported: 1, 4, 8, 16, 24, 32.`,
       );
@@ -66,14 +67,6 @@ class BmpEncoder {
       throw new Error(
         `Image data is too short: expected at least ${minLength} bytes for ${this.width}x${this.height} ABGR data.`,
       );
-    }
-
-    for (let i = 0; i < this.palette.length; i += 1) {
-      const color = this.palette[i]!;
-      const key = this.paletteKey(color.quad, color.blue, color.green, color.red);
-      if (!this.exactPaletteIndex.has(key)) {
-        this.exactPaletteIndex.set(key, i);
-      }
     }
   }
 
@@ -122,28 +115,23 @@ class BmpEncoder {
     }
   }
 
-  private rowStride(): number {
-    return Math.floor((this.options.bitPP * this.width + 31) / 32) * 4;
-  }
-
   private sourceY(fileRow: number): number {
     return this.options.orientation === "top-down" ? fileRow : this.height - 1 - fileRow;
   }
 
-  private sourceOffset(x: number, y: number): number {
-    return (y * this.width + x) * BYTES_PER_PIXEL_ABGR;
-  }
-
-  private paletteKey(alpha: number, blue: number, green: number, red: number): number {
-    return (
-      (((alpha & 0xff) << 24) | ((blue & 0xff) << 16) | ((green & 0xff) << 8) | (red & 0xff)) >>> 0
-    );
-  }
-
-  private findPaletteIndex(a: number, b: number, g: number, r: number): number {
-    const exact = this.exactPaletteIndex.get(this.paletteKey(a, b, g, r));
-    if (exact !== undefined) {
-      return exact;
+  /**
+   * Images repeat few colors many times, so each color is compared with the palette only once.
+   * Ties go to the first entry.
+   */
+  private findPaletteIndex(source: number): number {
+    const a = this.pixelData[source] ?? 0xff;
+    const b = this.pixelData[source + 1] ?? 0;
+    const g = this.pixelData[source + 2] ?? 0;
+    const r = this.pixelData[source + 3] ?? 0;
+    const key = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    const known = this.paletteIndexByColor.get(key);
+    if (known !== undefined) {
+      return known;
     }
 
     let bestIndex = 0;
@@ -162,6 +150,11 @@ class BmpEncoder {
       }
     }
 
+    if (this.paletteIndexByColor.size >= MAX_CACHED_COLORS) {
+      this.paletteIndexByColor.clear();
+    }
+    this.paletteIndexByColor.set(key, bestIndex);
+
     return bestIndex;
   }
 
@@ -176,136 +169,84 @@ class BmpEncoder {
     }
   }
 
-  private encode1Bit(output: Uint8Array, pixelOffset: number, stride: number): void {
-    for (let fileRow = 0; fileRow < this.height; fileRow += 1) {
-      const srcY = this.sourceY(fileRow);
-      const rowStart = pixelOffset + fileRow * stride;
+  /** Calls `encodeRow` with the start of each source row and of the file row it is stored in. */
+  private forEachRow(pixelOffset: number, encodeRow: (source: number, target: number) => void) {
+    const stride = rowStride(this.width, this.options.bitPP);
 
-      for (let x = 0; x < this.width; x += 8) {
+    for (let fileRow = 0; fileRow < this.height; fileRow += 1) {
+      const source = this.sourceY(fileRow) * this.width * BYTES_PER_PIXEL_ABGR;
+      encodeRow(source, pixelOffset + fileRow * stride);
+    }
+  }
+
+  private encodeIndexed(output: Uint8Array, pixelOffset: number, bits: 1 | 4 | 8): void {
+    const pixelsPerByte = 8 / bits;
+
+    this.forEachRow(pixelOffset, (source, target) => {
+      for (let x = 0; x < this.width; x += pixelsPerByte) {
+        const pixelsInByte = Math.min(pixelsPerByte, this.width - x);
         let packed = 0;
-        for (let bit = 0; bit < 8; bit += 1) {
-          const px = x + bit;
-          if (px >= this.width) {
-            break;
-          }
-          const source = this.sourceOffset(px, srcY);
-          const a = this.pixelData[source] ?? 0xff;
-          const b = this.pixelData[source + 1] ?? 0;
-          const g = this.pixelData[source + 2] ?? 0;
-          const r = this.pixelData[source + 3] ?? 0;
-          const idx = this.findPaletteIndex(a, b, g, r) & 0x01;
-          packed |= idx << (7 - bit);
+        for (let i = 0; i < pixelsInByte; i += 1) {
+          const index = this.findPaletteIndex(source + (x + i) * BYTES_PER_PIXEL_ABGR);
+          packed |= index << (8 - bits * (i + 1));
         }
-        output[rowStart + Math.floor(x / 8)] = packed;
+        output[target + x / pixelsPerByte] = packed;
       }
-    }
+    });
   }
 
-  private encode4Bit(output: Uint8Array, pixelOffset: number, stride: number): void {
-    for (let fileRow = 0; fileRow < this.height; fileRow += 1) {
-      const srcY = this.sourceY(fileRow);
-      const rowStart = pixelOffset + fileRow * stride;
+  private encode16Bit(view: DataView, pixelOffset: number): void {
+    const { pixelView, width } = this;
 
-      for (let x = 0; x < this.width; x += 2) {
-        const sourceA = this.sourceOffset(x, srcY);
-        const idxA = this.findPaletteIndex(
-          this.pixelData[sourceA] ?? 0xff,
-          this.pixelData[sourceA + 1] ?? 0,
-          this.pixelData[sourceA + 2] ?? 0,
-          this.pixelData[sourceA + 3] ?? 0,
-        );
-
-        let idxB = 0;
-        if (x + 1 < this.width) {
-          const sourceB = this.sourceOffset(x + 1, srcY);
-          idxB = this.findPaletteIndex(
-            this.pixelData[sourceB] ?? 0xff,
-            this.pixelData[sourceB + 1] ?? 0,
-            this.pixelData[sourceB + 2] ?? 0,
-            this.pixelData[sourceB + 3] ?? 0,
-          );
-        }
-
-        output[rowStart + Math.floor(x / 2)] = ((idxA & 0x0f) << 4) | (idxB & 0x0f);
+    this.forEachRow(pixelOffset, (source, target) => {
+      for (let x = 0; x < width; x += 1) {
+        const pixel = pixelView.getUint32(source + x * BYTES_PER_PIXEL_ABGR, true);
+        const stored =
+          ((pixel >>> 17) & 0x7c00) | ((pixel >>> 14) & 0x03e0) | ((pixel >>> 11) & 0x001f);
+        view.setUint16(target + x * 2, stored, true);
       }
-    }
+    });
   }
 
-  private encode8Bit(output: Uint8Array, pixelOffset: number, stride: number): void {
-    for (let fileRow = 0; fileRow < this.height; fileRow += 1) {
-      const srcY = this.sourceY(fileRow);
-      const rowStart = pixelOffset + fileRow * stride;
+  private encode24Bit(view: DataView, pixelOffset: number): void {
+    const { pixelView, width } = this;
+    const widthInBlocks = width - (width % 4);
 
-      for (let x = 0; x < this.width; x += 1) {
-        const source = this.sourceOffset(x, srcY);
-        output[rowStart + x] = this.findPaletteIndex(
-          this.pixelData[source] ?? 0xff,
-          this.pixelData[source + 1] ?? 0,
-          this.pixelData[source + 2] ?? 0,
-          this.pixelData[source + 3] ?? 0,
-        );
+    this.forEachRow(pixelOffset, (source, target) => {
+      let from = source;
+      let to = target;
+      // Four pixels are three 32-bit words, which is much faster than twelve single bytes.
+      for (const end = source + widthInBlocks * 4; from < end; from += 16, to += 12) {
+        const pixel1 = pixelView.getUint32(from, true);
+        const pixel2 = pixelView.getUint32(from + 4, true);
+        const pixel3 = pixelView.getUint32(from + 8, true);
+        const pixel4 = pixelView.getUint32(from + 12, true);
+        view.setUint32(to, (pixel1 >>> 8) | ((pixel2 & 0xff00) << 16), true);
+        view.setUint32(to + 4, (pixel2 >>> 16) | ((pixel3 & 0xffff00) << 8), true);
+        view.setUint32(to + 8, (pixel3 >>> 24) | (pixel4 & 0xffffff00), true);
       }
-    }
+      for (const end = source + width * 4; from < end; from += 4, to += 3) {
+        const pixel = pixelView.getUint32(from, true);
+        view.setUint16(to, pixel >>> 8, true);
+        view.setUint8(to + 2, pixel >>> 24);
+      }
+    });
   }
 
-  private encode16Bit(
-    output: Uint8Array,
-    view: DataView,
-    pixelOffset: number,
-    stride: number,
-  ): void {
-    for (let fileRow = 0; fileRow < this.height; fileRow += 1) {
-      const srcY = this.sourceY(fileRow);
-      const rowStart = pixelOffset + fileRow * stride;
+  private encode32Bit(view: DataView, pixelOffset: number): void {
+    const { pixelView, width } = this;
 
-      for (let x = 0; x < this.width; x += 1) {
-        const source = this.sourceOffset(x, srcY);
-        const b = this.pixelData[source + 1] ?? 0;
-        const g = this.pixelData[source + 2] ?? 0;
-        const r = this.pixelData[source + 3] ?? 0;
-
-        const value = (((r >> 3) & 0x1f) << 10) | (((g >> 3) & 0x1f) << 5) | ((b >> 3) & 0x1f);
-        view.setUint16(rowStart + x * 2, value, true);
+    this.forEachRow(pixelOffset, (source, target) => {
+      for (let i = 0; i < width * 4; i += 4) {
+        // Moving alpha to the end turns ABGR into the stored BGRA.
+        const pixel = pixelView.getUint32(source + i, true);
+        view.setUint32(target + i, (pixel >>> 8) | (pixel << 24), true);
       }
-    }
-  }
-
-  private encode24Bit(output: Uint8Array, pixelOffset: number, stride: number): void {
-    for (let fileRow = 0; fileRow < this.height; fileRow += 1) {
-      const srcY = this.sourceY(fileRow);
-      const rowStart = pixelOffset + fileRow * stride;
-
-      for (let x = 0; x < this.width; x += 1) {
-        const source = this.sourceOffset(x, srcY);
-        const target = rowStart + x * 3;
-
-        output[target] = this.pixelData[source + 1] ?? 0;
-        output[target + 1] = this.pixelData[source + 2] ?? 0;
-        output[target + 2] = this.pixelData[source + 3] ?? 0;
-      }
-    }
-  }
-
-  private encode32Bit(output: Uint8Array, pixelOffset: number, stride: number): void {
-    for (let fileRow = 0; fileRow < this.height; fileRow += 1) {
-      const srcY = this.sourceY(fileRow);
-      const rowStart = pixelOffset + fileRow * stride;
-
-      for (let x = 0; x < this.width; x += 1) {
-        const source = this.sourceOffset(x, srcY);
-        const target = rowStart + x * 4;
-
-        output[target] = this.pixelData[source + 1] ?? 0;
-        output[target + 1] = this.pixelData[source + 2] ?? 0;
-        output[target + 2] = this.pixelData[source + 3] ?? 0;
-        output[target + 3] = this.pixelData[source] ?? 0xff;
-      }
-    }
+    });
   }
 
   encode(): Uint8Array {
-    const stride = this.rowStride();
-    const imageSize = stride * this.height;
+    const imageSize = rowStride(this.width, this.options.bitPP) * this.height;
     const paletteSize = this.palette.length * 4;
     const offset = FILE_HEADER_SIZE + INFO_HEADER_SIZE + paletteSize;
     const totalSize = offset + imageSize;
@@ -337,24 +278,20 @@ class BmpEncoder {
       this.writePalette(output, FILE_HEADER_SIZE + INFO_HEADER_SIZE);
     }
 
-    switch (this.options.bitPP as EncodeBitDepth) {
+    switch (this.options.bitPP) {
       case 1:
-        this.encode1Bit(output, offset, stride);
-        break;
       case 4:
-        this.encode4Bit(output, offset, stride);
-        break;
       case 8:
-        this.encode8Bit(output, offset, stride);
+        this.encodeIndexed(output, offset, this.options.bitPP);
         break;
       case 16:
-        this.encode16Bit(output, view, offset, stride);
+        this.encode16Bit(view, offset);
         break;
       case 24:
-        this.encode24Bit(output, offset, stride);
+        this.encode24Bit(view, offset);
         break;
       case 32:
-        this.encode32Bit(output, offset, stride);
+        this.encode32Bit(view, offset);
         break;
     }
 
@@ -362,6 +299,7 @@ class BmpEncoder {
   }
 }
 
+/** Encode ABGR pixels as a BMP file. A number as second argument is ignored, as in bmp-js. */
 export function encode(
   imgData: BmpImageData,
   qualityOrOptions?: number | EncodeOptions,

@@ -1,22 +1,14 @@
 # Contributing
 
-Contributions are welcome.
+Bug reports help most when they come with the BMP file that goes wrong. Open an [issue](https://github.com/Huh-David/bmp-js/issues) and attach it.
 
-Main resources:
-
-- [Repository](https://github.com/Huh-David/bmp-js)
-- [Contributing Guide](https://github.com/Huh-David/bmp-js/blob/master/CONTRIBUTING.md)
-- [Issue Tracker](https://github.com/Huh-David/bmp-js/issues)
-
-Local setup:
+For a change to the code:
 
 ```bash
 pnpm install
 pnpm check
 ```
 
-For release-relevant changes, add a changeset:
+`pnpm check` runs everything CI checks except the browser test. If users will notice the change, describe it with `pnpm changeset`.
 
-```bash
-pnpm changeset
-```
+The [contributing guide](https://github.com/Huh-David/bmp-js/blob/master/CONTRIBUTING.md) has the details.

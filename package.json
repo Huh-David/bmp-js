@@ -1,6 +1,6 @@
 {
   "name": "@huh-david/bmp-js",
-  "version": "0.8.9",
+  "version": "0.9.0",
   "description": "A pure TypeScript BMP encoder and decoder for Node.js",
   "keywords": [
     "bitmap",
@@ -43,15 +43,25 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs",
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      },
       "default": "./dist/index.js"
     },
     "./sharp": {
-      "types": "./dist/sharp/index.d.ts",
-      "import": "./dist/sharp/index.js",
-      "require": "./dist/sharp/index.cjs",
+      "import": {
+        "types": "./dist/sharp/index.d.ts",
+        "default": "./dist/sharp/index.js"
+      },
+      "require": {
+        "types": "./dist/sharp/index.d.cts",
+        "default": "./dist/sharp/index.cjs"
+      },
       "default": "./dist/sharp/index.js"
     },
     "./package.json": "./package.json"
@@ -61,44 +71,43 @@
     "provenance": true
   },
   "scripts": {
-    "clean": "rimraf dist coverage",
-    "build": "tsup --config tsup.config.ts",
+    "build": "tsdown",
     "test": "npm run build && vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:browser": "vitest --config vitest.browser.config.ts run",
     "test:watch": "vitest",
-    "lint": "oxlint --import-plugin --vitest-plugin src test",
+    "bench": "npm run build && pnpm --dir bench --ignore-workspace install --ignore-scripts --no-lockfile && node --no-warnings bench/run.mjs",
+    "lint": "oxlint",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json --noEmit",
+    "types:check": "tsc --project tsconfig.consumer.json",
     "fixtures:generate": "node scripts/generate-bmp-fixtures.mjs",
     "fixtures:validate": "node scripts/validate-fixture-provenance.mjs",
-    "docs:api": "rimraf site/api/reference && typedoc --options typedoc.json",
-    "docs:dev": "npm run docs:api && vitepress dev site",
-    "docs:build": "npm run docs:api && vitepress build site",
+    "docs:dev": "vitepress dev site",
+    "docs:build": "vitepress build site",
     "docs:preview": "vitepress preview site",
+    "docs:stamps": "npm run build && node scripts/docs-stamps.mjs",
     "docs:check": "npm run docs:build",
     "pack:check": "npm pack --dry-run > /dev/null",
-    "check": "npm run format:check && npm run lint && npm run fixtures:validate && npm run typecheck && npm run test && npm run pack:check",
+    "check": "npm run format:check && npm run lint && npm run fixtures:validate && npm run typecheck && npm run test && npm run types:check && npm run pack:check",
     "changeset": "changeset",
     "version-packages": "changeset version && oxfmt --write CHANGELOG.md",
     "release": "changeset publish",
-    "prepack": "npm run clean && npm run build"
+    "prepack": "npm run build"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.1.0",
-    "@types/node": "^26.6.11",
-    "@vitest/browser": "5.1.2",
+    "@changesets/cli": "^3.2.0",
+    "@types/node": "^26.6.12",
     "@vitest/browser-playwright": "5.1.2",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
-    "playwright": "1.65.1",
-    "rimraf": "^6.1.4",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "playwright": "1.66.1",
     "sharp": "^0.35.6",
-    "tsup": "^9.0.0",
-    "typedoc": "^0.28.20",
-    "typedoc-plugin-markdown": "^4.14.1",
-    "typescript": "^6.0.3",
-    "vite": "8.4.0",
+    "tsdown": "^0.23.13",
+    "typescript": "^7.1.2",
+    "vite": "8.4.6",
     "vitepress": "^1.6.4",
     "vitest": "5.1.2"
   },
@@ -113,5 +122,5 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@12.23.0+sha512.02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975"
+  "packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0"
 }

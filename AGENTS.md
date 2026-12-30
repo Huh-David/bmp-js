@@ -7,7 +7,7 @@ This file defines repository-specific guidance for coding agents and contributor
 - Package: `@huh-david/bmp-js`
 - Runtime: Node.js `>=22`
 - Language: TypeScript
-- Module outputs: dual ESM + CommonJS (via `tsup`)
+- Module outputs: dual ESM + CommonJS (via `tsdown`)
 - Public API: `encode` and `decode`
 - Pixel layout in decoded buffers: `ABGR`
 
@@ -23,23 +23,15 @@ This file defines repository-specific guidance for coding agents and contributor
 - `src/` library source
 - `fixtures/` BMP fixtures used by tests
 - `test/` Vitest suite
+- `site/` documentation, written for newcomers: a working example comes before the explanation. `pnpm docs:stamps` redraws the BMP files on its start page, and the benchmark page includes `bench/README.md`
+- `bench/` comparison with similar packages (`pnpm bench`), with its own dependencies
 - `.changeset/` release metadata
 - `.github/workflows/` CI and release automation
 
 ## Required Quality Gate
 
-Always ensure these pass locally:
-
-- `pnpm format:check`
-- `pnpm lint`
-- `pnpm fixtures:validate`
-- `pnpm typecheck`
-- `pnpm test`
-- `pnpm pack:check`
-
-The canonical command is:
-
-- `pnpm check`
+- `pnpm check` must pass; CI and the release workflow run the same command.
+- `test/consumer` is compiled against `dist` as an ESM and a CommonJS project (`pnpm types:check`).
 
 ## API and Compatibility Rules
 
@@ -53,6 +45,8 @@ The canonical command is:
 ## Testing Rules
 
 - Add or update tests for any behavior change.
+- Write codec tests with hand-made bytes and exact expected pixels (`test/helpers.ts`). A roundtrip
+  alone hides mistakes that encoder and decoder share.
 - Keep fixture-based coverage for bit depths and RLE cases.
 - Keep fixture provenance metadata updated in `docs/fixture-provenance.json`.
 - If decoding/encoding behavior changes intentionally, update snapshots in:

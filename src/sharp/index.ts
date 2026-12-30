@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { decode } from "../decoder";
 import { encode } from "../encoder";
-import type { EncodeOptions } from "../types";
+import type { DecodeOptions, EncodeOptions } from "../types";
 import { InvalidSharpRawInputError, NotBmpInputError, SharpModuleLoadError } from "./errors";
 import type {
   BmpSharpInput,
@@ -23,7 +23,7 @@ import type {
 /**
  * Reads `import.meta.url` without letting the CJS build trip over it.
  *
- * esbuild rewrites `import.meta` in CJS output rather than failing the build,
+ * Bundlers rewrite `import.meta` in CJS output rather than failing the build,
  * and the replacement is not guaranteed to yield a usable `file:` URL, so the
  * result is treated as untrusted in both formats.
  */
@@ -44,7 +44,7 @@ function importMetaUrl(): string | undefined {
  * units, container WORKDIRs, monorepo task runners) would otherwise fail to
  * find an installed `sharp`.
  *
- * The base is derived per format without tsup's `shims` option, which injected
+ * The base is derived per format without the bundler's `shims` option, which injected
  * an eager `fileURLToPath(import.meta.url)` into the chunk shared with the
  * browser-safe main entry and broke bundlers that polyfill `url`. In CJS
  * `__filename` is real; in ESM `import.meta.url` is, and it is converted only
@@ -59,7 +59,7 @@ function resolveRequireBase(): string {
   }
 
   // `import.meta` is a syntax error in CJS, so it is reached only through the
-  // ESM branch that esbuild keeps after format-specific dead-code elimination.
+  // ESM branch that the bundler keeps after format-specific dead-code elimination.
   const metaUrl = importMetaUrl();
 
   if (metaUrl !== undefined && metaUrl.startsWith("file:")) {
@@ -80,6 +80,7 @@ function getRequire(): NodeRequire {
   return cachedRequire;
 }
 
+/** More lenient than the core: the adapter has always accepted plain number arrays from JavaScript. */
 function toUint8Array(input: PixelSource): Uint8Array {
   if (ArrayBuffer.isView(input)) {
     return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
@@ -150,95 +151,33 @@ function normalizeBitDepth(
   return channels === 4 ? 32 : 24;
 }
 
-function normalizeSharpFromBmpArgs(
-  inputOrOptions: DecodeForSharpInput | SharpFromBmpOptions,
-  sharpModule?: SharpModule,
-): { input: DecodeForSharpInput; sharpModule?: SharpModule } {
-  if (typeof inputOrOptions === "object" && inputOrOptions !== null && "input" in inputOrOptions) {
-    const options = inputOrOptions as SharpFromBmpOptions;
-    const resolvedSharpModule = sharpModule ?? options.sharp;
-
-    if (resolvedSharpModule) {
-      return {
-        input: options.input,
-        sharpModule: resolvedSharpModule,
-      };
-    }
-
-    return {
-      input: options.input,
-    };
-  }
-
-  if (sharpModule) {
-    return {
-      input: inputOrOptions as DecodeForSharpInput,
-      sharpModule,
-    };
-  }
-
-  return {
-    input: inputOrOptions as DecodeForSharpInput,
-  };
-}
+/** Second argument of `encodeFromSharp`: which of the two it is depends on the first argument. */
+type InfoOrOptions = Partial<SharpRawInfo> & EncodeBmpOptions;
 
 function normalizeEncodeFromSharpArgs(
   inputOrData: SharpRawLike | SharpRawFlatLike | PixelSource,
-  infoOrOptions?: SharpRawInfo | EncodeBmpOptions,
-  maybeOptions?: EncodeBmpOptions,
+  infoOrOptions: InfoOrOptions = {},
+  maybeOptions: EncodeBmpOptions = {},
 ): { data: Uint8Array; info: SharpRawInfo; options: EncodeBmpOptions } {
-  if (
-    typeof inputOrData === "object" &&
-    inputOrData !== null &&
-    "data" in inputOrData &&
-    "info" in inputOrData
-  ) {
-    const payload = inputOrData as SharpRawLike;
-    return {
-      data: toUint8Array(payload.data),
-      info: payload.info,
-      options: (infoOrOptions as EncodeBmpOptions | undefined) ?? {},
-    };
-  }
-
-  if (
-    typeof inputOrData === "object" &&
-    inputOrData !== null &&
-    "data" in inputOrData &&
-    "width" in inputOrData &&
-    "height" in inputOrData &&
-    "channels" in inputOrData
-  ) {
-    const payload = inputOrData as SharpRawFlatLike;
-    const info: SharpRawInfo = {
-      width: payload.width,
-      height: payload.height,
-      channels: payload.channels,
-    };
-
-    if (payload.premultiplied !== undefined) {
-      info.premultiplied = payload.premultiplied;
+  if (typeof inputOrData === "object" && inputOrData !== null) {
+    if ("info" in inputOrData) {
+      return {
+        data: toUint8Array(inputOrData.data),
+        info: inputOrData.info,
+        options: infoOrOptions,
+      };
     }
 
-    return {
-      data: toUint8Array(payload.data),
-      info,
-      options: (infoOrOptions as EncodeBmpOptions | undefined) ?? {},
-    };
-  }
+    const isFlat = "data" in inputOrData;
+    const { width, height, channels } = isFlat ? inputOrData : infoOrOptions;
 
-  if (
-    typeof infoOrOptions === "object" &&
-    infoOrOptions !== null &&
-    "width" in infoOrOptions &&
-    "height" in infoOrOptions &&
-    "channels" in infoOrOptions
-  ) {
-    return {
-      data: toUint8Array(inputOrData as PixelSource),
-      info: infoOrOptions as SharpRawInfo,
-      options: maybeOptions ?? {},
-    };
+    if (width !== undefined && height !== undefined && channels !== undefined) {
+      return {
+        data: toUint8Array(isFlat ? inputOrData.data : inputOrData),
+        info: { width, height, channels },
+        options: isFlat ? infoOrOptions : maybeOptions,
+      };
+    }
   }
 
   throw new InvalidSharpRawInputError(
@@ -255,14 +194,17 @@ export function isBmp(input: unknown): input is BmpSharpInput {
   }
 }
 
-export function decodeForSharp(input: DecodeForSharpInput): DecodedSharpInput {
+export function decodeForSharp(
+  input: DecodeForSharpInput,
+  options: Pick<DecodeOptions, "maxPixels"> = {},
+): DecodedSharpInput {
   const bytes = toUint8Array(input);
 
   if (!isBmp(bytes)) {
     throw new NotBmpInputError();
   }
 
-  const decoded = decode(bytes, { toRGBA: true });
+  const decoded = decode(bytes, { ...options, toRGBA: true });
   const raw: SharpRawDescriptor & { channels: 4 } = {
     width: decoded.width,
     height: decoded.height,
@@ -292,12 +234,12 @@ export function sharpFromBmp(
   inputOrOptions: DecodeForSharpInput | SharpFromBmpOptions,
   sharpModule?: SharpModule,
 ): SharpInstance {
-  const normalized = normalizeSharpFromBmpArgs(inputOrOptions, sharpModule);
-  const decoded = decodeForSharp(normalized.input);
-  const sharp = loadSharpModule(normalized.sharpModule) as unknown as (
-    inputData: Uint8Array,
-    options: { raw: SharpRawDescriptor },
-  ) => SharpInstance;
+  const isOptions =
+    typeof inputOrOptions === "object" && inputOrOptions !== null && "input" in inputOrOptions;
+  const decoded = isOptions
+    ? decodeForSharp(inputOrOptions.input, inputOrOptions)
+    : decodeForSharp(inputOrOptions);
+  const sharp = loadSharpModule(sharpModule ?? (isOptions ? inputOrOptions.sharp : undefined));
 
   return sharp(decoded.data, { raw: decoded.raw });
 }
@@ -311,7 +253,7 @@ export function encodeFromSharp(
 ): Uint8Array;
 export function encodeFromSharp(
   inputOrData: SharpRawLike | SharpRawFlatLike | PixelSource,
-  infoOrOptions?: SharpRawInfo | EncodeBmpOptions,
+  infoOrOptions?: InfoOrOptions,
   maybeOptions?: EncodeBmpOptions,
 ): Uint8Array {
   const normalized = normalizeEncodeFromSharpArgs(inputOrData, infoOrOptions, maybeOptions);
