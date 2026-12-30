@@ -37,6 +37,14 @@ describe("indexed pixels", () => {
     expect(draw(decode(buildBmp({ ...parts, height: -2 })))).toEqual(["KRG", "BYK"]);
   });
 
+  it("reads every pixel of an 8-bit row that is longer than four", () => {
+    const pixels = [1, 2, 3, 4, 0, 4, 0, 0];
+
+    expect(
+      draw(decode(buildBmp({ width: 6, height: 1, bitPP: 8, palette: PALETTE, pixels }))),
+    ).toEqual(["RGBYKY"]);
+  });
+
   it("paints indices outside the palette white", () => {
     const bmp = buildBmp({
       width: 4,
@@ -47,6 +55,15 @@ describe("indexed pixels", () => {
     });
 
     expect(draw(decode(bmp))).toEqual(["R..Y"]);
+
+    const farOutside = buildBmp({
+      width: 4,
+      height: 1,
+      bitPP: 8,
+      palette: PALETTE,
+      pixels: [200, 200, 200, 200],
+    });
+    expect(draw(decode(farOutside))).toEqual(["...."]);
   });
 
   it("reads the three-byte palette entries of an OS/2 core header", () => {

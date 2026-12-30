@@ -35,6 +35,7 @@ function normalizeEncodeOptions(qualityOrOptions?: number | EncodeOptions): Reso
 /** @internal Use `encode`; exported for compatibility. */
 class BmpEncoder {
   private readonly pixelData: Uint8Array;
+  private readonly pixelView: DataView;
   private readonly width: number;
   private readonly height: number;
   private readonly options: ResolvedEncodeOptions;
@@ -42,7 +43,11 @@ class BmpEncoder {
   private readonly paletteIndexByColor = new Map<number, number>();
 
   constructor(imgData: BmpImageData, options: ResolvedEncodeOptions) {
-    this.pixelData = imgData.data;
+    // JavaScript callers may pass a plain array.
+    const { data } = imgData;
+    this.pixelData = data.BYTES_PER_ELEMENT === 1 ? data : Uint8Array.from(data);
+    const { buffer, byteOffset, byteLength } = this.pixelData;
+    this.pixelView = new DataView(buffer, byteOffset, byteLength);
     this.width = imgData.width;
     this.height = imgData.height;
     this.options = options;
@@ -191,45 +196,51 @@ class BmpEncoder {
   }
 
   private encode16Bit(view: DataView, pixelOffset: number): void {
-    this.forEachRow(pixelOffset, (source, target) => {
-      for (let x = 0; x < this.width; x += 1) {
-        const from = source + x * BYTES_PER_PIXEL_ABGR;
-        const b = this.pixelData[from + 1] ?? 0;
-        const g = this.pixelData[from + 2] ?? 0;
-        const r = this.pixelData[from + 3] ?? 0;
+    const { pixelView, width } = this;
 
-        view.setUint16(
-          target + x * 2,
-          (((r >> 3) & 0x1f) << 10) | (((g >> 3) & 0x1f) << 5) | ((b >> 3) & 0x1f),
-          true,
-        );
+    this.forEachRow(pixelOffset, (source, target) => {
+      for (let x = 0; x < width; x += 1) {
+        const pixel = pixelView.getUint32(source + x * BYTES_PER_PIXEL_ABGR, true);
+        const stored =
+          ((pixel >>> 17) & 0x7c00) | ((pixel >>> 14) & 0x03e0) | ((pixel >>> 11) & 0x001f);
+        view.setUint16(target + x * 2, stored, true);
       }
     });
   }
 
-  private encode24Bit(output: Uint8Array, pixelOffset: number): void {
-    this.forEachRow(pixelOffset, (source, target) => {
-      for (let x = 0; x < this.width; x += 1) {
-        const from = source + x * BYTES_PER_PIXEL_ABGR;
-        const to = target + x * 3;
+  private encode24Bit(view: DataView, pixelOffset: number): void {
+    const { pixelView, width } = this;
+    const widthInBlocks = width - (width % 4);
 
-        output[to] = this.pixelData[from + 1] ?? 0;
-        output[to + 1] = this.pixelData[from + 2] ?? 0;
-        output[to + 2] = this.pixelData[from + 3] ?? 0;
+    this.forEachRow(pixelOffset, (source, target) => {
+      let from = source;
+      let to = target;
+      // Four pixels are three 32-bit words, which is much faster than twelve single bytes.
+      for (const end = source + widthInBlocks * 4; from < end; from += 16, to += 12) {
+        const pixel1 = pixelView.getUint32(from, true);
+        const pixel2 = pixelView.getUint32(from + 4, true);
+        const pixel3 = pixelView.getUint32(from + 8, true);
+        const pixel4 = pixelView.getUint32(from + 12, true);
+        view.setUint32(to, (pixel1 >>> 8) | ((pixel2 & 0xff00) << 16), true);
+        view.setUint32(to + 4, (pixel2 >>> 16) | ((pixel3 & 0xffff00) << 8), true);
+        view.setUint32(to + 8, (pixel3 >>> 24) | (pixel4 & 0xffffff00), true);
+      }
+      for (const end = source + width * 4; from < end; from += 4, to += 3) {
+        const pixel = pixelView.getUint32(from, true);
+        view.setUint16(to, pixel >>> 8, true);
+        view.setUint8(to + 2, pixel >>> 24);
       }
     });
   }
 
-  private encode32Bit(output: Uint8Array, pixelOffset: number): void {
-    this.forEachRow(pixelOffset, (source, target) => {
-      for (let x = 0; x < this.width; x += 1) {
-        const from = source + x * BYTES_PER_PIXEL_ABGR;
-        const to = target + x * 4;
+  private encode32Bit(view: DataView, pixelOffset: number): void {
+    const { pixelView, width } = this;
 
-        output[to] = this.pixelData[from + 1] ?? 0;
-        output[to + 1] = this.pixelData[from + 2] ?? 0;
-        output[to + 2] = this.pixelData[from + 3] ?? 0;
-        output[to + 3] = this.pixelData[from] ?? 0xff;
+    this.forEachRow(pixelOffset, (source, target) => {
+      for (let i = 0; i < width * 4; i += 4) {
+        // Moving alpha to the end turns ABGR into the stored BGRA.
+        const pixel = pixelView.getUint32(source + i, true);
+        view.setUint32(target + i, (pixel >>> 8) | (pixel << 24), true);
       }
     });
   }
@@ -277,10 +288,10 @@ class BmpEncoder {
         this.encode16Bit(view, offset);
         break;
       case 24:
-        this.encode24Bit(output, offset);
+        this.encode24Bit(view, offset);
         break;
       case 32:
-        this.encode32Bit(output, offset);
+        this.encode32Bit(view, offset);
         break;
     }
 

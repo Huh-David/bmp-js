@@ -3,7 +3,7 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
 import { decode } from "../src/index";
-import { buildBmp } from "./helpers";
+import { buildBmp, PALETTE } from "./helpers";
 
 const bmp = buildBmp({ width: 1, height: 1, bitPP: 24, pixels: [1, 2, 3, 0] });
 const pixel = [255, 1, 2, 3];
@@ -65,6 +65,42 @@ describe("decode errors", () => {
     const huge = patched(18, 0x7fffffff);
     new DataView(huge.buffer).setInt32(22, 0x7fffffff, true);
 
-    expect(() => decode(huge)).toThrow("out-of-range while reading 24-bit row");
+    expect(() => decode(huge, { maxPixels: Infinity })).toThrow(
+      "out-of-range while reading 24-bit row",
+    );
+  });
+
+  it("limits the pixels of a file to 100 million unless told otherwise", () => {
+    // Uncompressed files of this size fail anyway; an RLE file may leave out all its pixels.
+    const rle = (width: number, height: number) =>
+      buildBmp({ width, height, bitPP: 8, compress: 1, palette: PALETTE, pixels: [0, 1] });
+
+    expect(() => decode(rle(10_001, 10_000))).toThrow(
+      "BMP is too large: 10001x10000 exceeds maxPixels (100000000)",
+    );
+    expect(() => decode(rle(3, 2), { maxPixels: 5 })).toThrow("exceeds maxPixels (5)");
+    expect(decode(rle(3, 2), { maxPixels: 6 }).data).toHaveLength(24);
+  });
+
+  it.each([
+    [24, 1],
+    [24, 4],
+    [8, 2],
+    [4, 1],
+    [1, 3],
+    [32, 5],
+  ])("rejects %i bits per pixel with compression %i", (bitPP, compress) => {
+    const file = buildBmp({
+      width: 1,
+      height: 1,
+      bitPP,
+      compress,
+      palette: bitPP <= 8 ? Array.from({ length: 1 << bitPP }, () => PALETTE[0]!) : [],
+      pixels: [0, 0, 0, 0],
+    });
+
+    expect(() => decode(file)).toThrow(
+      `Unsupported BMP compression ${compress} for ${bitPP} bits per pixel`,
+    );
   });
 });

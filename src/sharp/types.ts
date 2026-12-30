@@ -53,6 +53,8 @@ export interface EncodeBmpOptions {
 }
 
 export interface SharpFromBmpOptions {
+  /** Same as the `maxPixels` option of `decode`. */
+  maxPixels?: number;
   input: PixelSource;
   sharp?: SharpModule;
 }

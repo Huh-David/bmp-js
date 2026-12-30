@@ -31,6 +31,11 @@ export interface DecodeOptions {
   treat16BitAs15BitAlpha?: boolean;
   /** Return RGBA instead of ABGR. Default: `false`. */
   toRGBA?: boolean;
+  /**
+   * Throw for images with more pixels, before memory for them is taken. Default: 100 million.
+   * Use `Infinity` for no limit.
+   */
+  maxPixels?: number;
 }
 
 export type DecodeColorOptions = Omit<DecodeOptions, "toRGBA">;

@@ -139,6 +139,15 @@ describe("palette matching", () => {
 });
 
 describe("encode arguments", () => {
+  it("accepts pixels in a plain array, which JavaScript callers may pass", () => {
+    const data = [255, 1, 2, 3];
+    const image = { width: 1, height: 1 };
+
+    expect(encode({ ...image, data: JSON.parse(JSON.stringify(data)) }).data).toEqual(
+      encode({ ...image, data: Uint8Array.from(data) }).data,
+    );
+  });
+
   const image = { width: 1, height: 1, data: new Uint8Array(RED) };
 
   it("ignores the legacy numeric quality argument", () => {

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { decode } from "../decoder";
 import { encode } from "../encoder";
-import type { EncodeOptions } from "../types";
+import type { DecodeOptions, EncodeOptions } from "../types";
 import { InvalidSharpRawInputError, NotBmpInputError, SharpModuleLoadError } from "./errors";
 import type {
   BmpSharpInput,
@@ -194,14 +194,17 @@ export function isBmp(input: unknown): input is BmpSharpInput {
   }
 }
 
-export function decodeForSharp(input: DecodeForSharpInput): DecodedSharpInput {
+export function decodeForSharp(
+  input: DecodeForSharpInput,
+  options: Pick<DecodeOptions, "maxPixels"> = {},
+): DecodedSharpInput {
   const bytes = toUint8Array(input);
 
   if (!isBmp(bytes)) {
     throw new NotBmpInputError();
   }
 
-  const decoded = decode(bytes, { toRGBA: true });
+  const decoded = decode(bytes, { ...options, toRGBA: true });
   const raw: SharpRawDescriptor & { channels: 4 } = {
     width: decoded.width,
     height: decoded.height,
@@ -233,7 +236,9 @@ export function sharpFromBmp(
 ): SharpInstance {
   const isOptions =
     typeof inputOrOptions === "object" && inputOrOptions !== null && "input" in inputOrOptions;
-  const decoded = decodeForSharp(isOptions ? inputOrOptions.input : inputOrOptions);
+  const decoded = isOptions
+    ? decodeForSharp(inputOrOptions.input, inputOrOptions)
+    : decodeForSharp(inputOrOptions);
   const sharp = loadSharpModule(sharpModule ?? (isOptions ? inputOrOptions.sharp : undefined));
 
   return sharp(decoded.data, { raw: decoded.raw });

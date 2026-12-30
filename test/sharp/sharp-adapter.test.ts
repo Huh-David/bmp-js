@@ -78,6 +78,13 @@ describe("sharp adapter", () => {
     expect(decoded.info).toEqual(decoded.raw);
   });
 
+  it("passes maxPixels on to the decoder", () => {
+    const fixture = readFileSync(join(fixturesDir, "bit24.bmp"));
+
+    expect(() => decodeForSharp(fixture, { maxPixels: 1 })).toThrow("exceeds maxPixels (1)");
+    expect(() => sharpFromBmp({ input: fixture, maxPixels: 1 })).toThrow("exceeds maxPixels (1)");
+  });
+
   it("decodeForSharp returns RGBA data with expected length", () => {
     const fixture = readFileSync(join(fixturesDir, "bit24.bmp"));
     const decoded = decodeForSharp(fixture);
