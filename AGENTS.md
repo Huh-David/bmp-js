@@ -28,18 +28,8 @@ This file defines repository-specific guidance for coding agents and contributor
 
 ## Required Quality Gate
 
-Always ensure these pass locally:
-
-- `pnpm format:check`
-- `pnpm lint`
-- `pnpm fixtures:validate`
-- `pnpm typecheck`
-- `pnpm test`
-- `pnpm pack:check`
-
-The canonical command is:
-
-- `pnpm check`
+- `pnpm check` must pass; CI and the release workflow run the same command.
+- `test/consumer` is compiled against `dist` as an ESM and a CommonJS project (`pnpm types:check`).
 
 ## API and Compatibility Rules
 
@@ -53,6 +43,9 @@ The canonical command is:
 ## Testing Rules
 
 - Add or update tests for any behavior change.
+- Write codec tests with hand-made bytes and exact expected pixels (`test/helpers.ts`). A roundtrip
+  alone hides mistakes that encoder and decoder share.
+- Keep TypeScript on 6.x until tsup and TypeDoc run with 7.
 - Keep fixture-based coverage for bit depths and RLE cases.
 - Keep fixture provenance metadata updated in `docs/fixture-provenance.json`.
 - If decoding/encoding behavior changes intentionally, update snapshots in:

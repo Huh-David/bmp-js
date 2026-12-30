@@ -5,7 +5,7 @@ Thanks for contributing to `@huh-david/bmp-js`.
 ## Requirements
 
 - Node.js 22+
-- pnpm 10+
+- pnpm, in the version `package.json` names under `packageManager` (pnpm 10+ switches to it by itself)
 
 ## Setup
 
@@ -19,7 +19,7 @@ pnpm install
 pnpm check
 ```
 
-This runs formatting checks, linting, type checks, build, and tests.
+This is what CI runs. `pnpm test:coverage` shows lines no test reaches.
 
 ## Changesets
 

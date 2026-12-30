@@ -67,7 +67,7 @@ import { encode } from "@huh-david/bmp-js";
 
 const encoded = encode(
   {
-    data: rgbaLikeBytes,
+    data: abgrBytes, // same channel order as decode() returns
     width: 320,
     height: 200,
   },
@@ -99,6 +99,7 @@ import { decode } from "@huh-david/bmp-js";
 
 const decoded = decode(inputBytes, {
   toRGBA: true, // return RGBA instead of default ABGR
+  treat16BitAs15BitAlpha: true, // read 16-bit pixels as ARGB1555, the top bit is alpha
 });
 ```
 
@@ -183,6 +184,7 @@ Useful scripts:
 
 - `pnpm build`
 - `pnpm test`
+- `pnpm test:coverage`
 - `pnpm test:browser`
 - `pnpm test:watch`
 - `pnpm lint`

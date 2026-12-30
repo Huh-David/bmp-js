@@ -15,7 +15,7 @@ Track open upstream bugs/features and ensure this fork covers at least the same 
 ### Issue #31 - Alpha pixels are set to zero on opaque formats
 
 - Upstream: https://github.com/jimp-dev/bmp-ts/issues/31
-- Status in this fork: **fixed in code, pending release**
+- Status in this fork: **fixed and released**
 - What was implemented:
 - Opaque decode paths now default alpha to `255` instead of `0` for palette, 16-bit (without alpha mask), 24-bit, 32-bit bitfield (without alpha mask), and RLE palette paths.
 - Added `decode(..., { toRGBA: true })` option for bmp-ts API compatibility, including palette decode path support.
@@ -47,7 +47,7 @@ Track open upstream bugs/features and ensure this fork covers at least the same 
 ### Issue #10 - 1-bit encode/decode error
 
 - Upstream: https://github.com/jimp-dev/bmp-ts/issues/10
-- Status in this fork: **fixed in code, pending release**
+- Status in this fork: **fixed and released**
 - Notes:
 - Decode side is covered for 1-bit.
 - Encoder now supports `1/4/8/16/24/32` output with palette support for palettized modes.
@@ -71,7 +71,7 @@ Track open upstream bugs/features and ensure this fork covers at least the same 
 
 ## Remaining compatibility gap vs bmp-ts
 
-- [ ] None in code at the moment; pending release publication and upstream issue updates.
+None known.
 
 ## Upstream comment policy
 
