@@ -76,6 +76,7 @@
     "test:coverage": "vitest run --coverage",
     "test:browser": "vitest --config vitest.browser.config.ts run",
     "test:watch": "vitest",
+    "bench": "npm run build && pnpm --dir bench --ignore-workspace install --ignore-scripts --no-lockfile && node --no-warnings bench/run.mjs",
     "lint": "oxlint",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",

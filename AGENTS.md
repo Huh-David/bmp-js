@@ -23,6 +23,7 @@ This file defines repository-specific guidance for coding agents and contributor
 - `src/` library source
 - `fixtures/` BMP fixtures used by tests
 - `test/` Vitest suite
+- `bench/` comparison with similar packages (`pnpm bench`), with its own dependencies
 - `.changeset/` release metadata
 - `.github/workflows/` CI and release automation
 

@@ -187,6 +187,7 @@ Useful scripts:
 - `pnpm test:coverage`
 - `pnpm test:browser`
 - `pnpm test:watch`
+- `pnpm bench`: speed and correctness [compared with similar packages](https://github.com/Huh-David/bmp-js/tree/master/bench)
 - `pnpm lint`
 - `pnpm format`
 - `pnpm typecheck`

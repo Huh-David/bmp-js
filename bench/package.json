@@ -1,0 +1,14 @@
+{
+  "name": "bmp-js-bench",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cwasm/nsbmp": "0.1.3",
+    "@nktkas/bmp": "5.0.0",
+    "@stacksjs/ts-bmp": "0.1.1",
+    "bmp-js": "0.1.0",
+    "bmp-ts": "1.2.1",
+    "decode-bmp": "0.2.1",
+    "fast-bmp": "4.0.1"
+  }
+}
