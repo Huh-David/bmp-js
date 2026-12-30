@@ -42,7 +42,7 @@ const raw = await sharp("photo.png").raw().toBuffer({ resolveWithObject: true })
 await writeFile("photo.bmp", encodeFromSharp(raw));
 ```
 
-Images with three channels become 24-bit files, images with four channels 32-bit files. `encodeFromSharp(raw, { bitDepth: 24 })` sets the depth yourself.
+Images with three channels become 24-bit files, images with four channels 32-bit files. `encodeFromSharp(raw, { bitDepth: 8 })` writes a smaller file with 256 colors picked from the image.
 
 ## All functions
 

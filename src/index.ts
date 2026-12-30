@@ -4,6 +4,7 @@ import { decodeRgb, decodeRgba } from "./output-format";
 
 export type {
   BmpBinaryInput,
+  BmpEncodeInput,
   BmpImageData,
   BmpPaletteColor,
   DecodeColorOptions,

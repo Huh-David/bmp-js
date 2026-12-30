@@ -44,7 +44,7 @@ const file = encode(image);
 await writeFile("copy.bmp", file.data);
 ```
 
-This example uses `decode` instead of `decodeRgba`, because `encode` expects the bytes in the order alpha, blue, green, red. If your pixels are in RGBA order, [convert them first](/encode#from-rgba-pixels).
+This example uses `decode` instead of `decodeRgba`, because `encode` expects the bytes in the order alpha, blue, green, red. If your pixels are in RGBA order, call `encode(image, { fromRGBA: true })`. More in [Encode](/encode).
 
 ## CommonJS
 

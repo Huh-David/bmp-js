@@ -211,6 +211,15 @@ describe("sharp adapter", () => {
     }
   });
 
+  it("finds the colors of an indexed file itself", () => {
+    const data = new Uint8Array([10, 20, 30, 200, 100, 50]);
+    const bmp = encodeFromSharp({ data, width: 2, height: 1, channels: 3 }, { bitDepth: 8 });
+
+    expect(Array.from(decode(bmp, { toRGBA: true }).data)).toEqual([
+      10, 20, 30, 255, 200, 100, 50, 255,
+    ]);
+  });
+
   it("uses data-preserving default bit depth for RGB and RGBA raw input", () => {
     const rgbData = new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]);
     const rgbaData = new Uint8Array([

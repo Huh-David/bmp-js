@@ -9,28 +9,32 @@ import { writeFile } from "node:fs/promises";
 const width = 2;
 const height = 1;
 const data = Uint8Array.of(
-  ...[255, 0, 0, 255], // alpha, blue, green, red: a red pixel
-  ...[255, 255, 0, 0], // a blue pixel
+  ...[255, 0, 0, 255], // red, green, blue, alpha: a red pixel
+  ...[0, 0, 255, 255], // a blue pixel
 );
 
-const file = encode({ data, width, height });
+const file = encode({ data, width, height }, { fromRGBA: true });
 await writeFile("two-pixels.bmp", file.data);
 ```
 
-## From RGBA pixels
+## Pixel order
 
-`encode` reads each pixel as alpha, blue, green, red. That is RGBA backwards, so reverse every group of four bytes:
+| Your pixels                               | Call                                |
+| ----------------------------------------- | ----------------------------------- |
+| red, green, blue, alpha                   | `encode(image, { fromRGBA: true })` |
+| alpha, blue, green, red, as from `decode` | `encode(image)`                     |
+
+The second one is the default because `bmp-js` works that way. If red and blue are swapped in the file, `fromRGBA` is missing.
+
+A canvas returns RGBA, so its `ImageData` fits as it is:
 
 ```ts
-const abgr = new Uint8Array(rgba.length);
-for (let i = 0; i < rgba.length; i += 1) {
-  abgr[i] = rgba[i ^ 3]; // 0, 1, 2, 3 reads 3, 2, 1, 0
-}
+const image = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
 
-const file = encode({ data: abgr, width, height });
+const file = encode(image, { fromRGBA: true });
 ```
 
-If the pixels come from sharp, [`encodeFromSharp`](/sharp#write-a-bmp) does this for you.
+If the pixels come from sharp, use [`encodeFromSharp`](/sharp#write-a-bmp).
 
 ## Bits per pixel
 
@@ -40,29 +44,36 @@ const file = encode(image, { bitPP: 32 });
 
 | `bitPP` | Colors                   | Palette                   |
 | ------- | ------------------------ | ------------------------- |
-| 1       | 2                        | optional, white and black |
-| 4       | up to 16                 | required                  |
-| 8       | up to 256                | required                  |
+| 1       | 2                        | white and black, or yours |
+| 4       | up to 16                 | from the image, or yours  |
+| 8       | up to 256                | from the image, or yours  |
 | 16      | 32,768                   | no                        |
 | 24      | 16.7 million             | no                        |
 | 32      | 16.7 million, with alpha | no                        |
 
-## Use a palette
+## Small files with a palette
 
-Each pixel takes the closest color of the palette. This writes a grayscale file with 8 bits per pixel:
+With 4 or 8 bits per pixel the file holds a list of colors, the palette, and each pixel points to one of them. `encode` picks the colors itself:
 
 ```ts
-const palette = Array.from({ length: 256 }, (_, value) => ({
-  red: value,
-  green: value,
-  blue: value,
-  quad: 0,
-}));
-
-const file = encode(image, { bitPP: 8, palette });
+const file = encode(image, { bitPP: 8 });
 ```
 
-A gray palette does not weigh the colors the way the eye does. Convert the picture to gray first if brightness matters. The package does not create palettes from a picture.
+A picture with no more colors than fit, 16 or 256, keeps them all exactly. For a photo, `encode` picks colors that stay close to the original. Smooth areas can show steps, because it does not dither. These files cannot store transparency.
+
+You can also set the colors yourself. Each pixel then takes the closest one:
+
+```ts
+const palette = [
+  { red: 0, green: 0, blue: 0, quad: 0 },
+  { red: 255, green: 255, blue: 255, quad: 0 },
+  { red: 200, green: 30, blue: 30, quad: 0 },
+];
+
+const file = encode(image, { bitPP: 4, palette });
+```
+
+`quad` is a reserved byte. Leave it at 0.
 
 ## Row order
 

@@ -24,7 +24,7 @@ With CommonJS, `require("@huh-david/bmp-js")` has `decode` and `encode` as befor
 - **Colors:** files with a V5 header, RGB565 pixels or RLE compression come out right.
 - **Damaged files:** they throw an `Error`. So do images above 100 million pixels, unless you [raise the limit](/decode#files-from-strangers).
 
-If you converted ABGR to RGBA by hand, `decodeRgba` replaces that loop.
+If you converted ABGR to RGBA by hand, `decodeRgba` replaces that loop. For the other direction there is `encode(image, { fromRGBA: true })`.
 
 ## Let an AI agent do it
 

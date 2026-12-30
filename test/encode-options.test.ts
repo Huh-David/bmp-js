@@ -67,15 +67,15 @@ describe("encode options", () => {
     expect(() => encode({ width: 2, height: 2, data: new Uint8Array(3) })).toThrow(/too short/i);
   });
 
-  it("requires palette for 4/8-bit encode", () => {
+  it("rejects an empty palette for 4/8-bit encode", () => {
     const width = 2;
     const height = 2;
     const data = makePattern(width, height);
 
-    expect(() => encode({ width, height, data }, { bitPP: 4 })).toThrow(
+    expect(() => encode({ width, height, data }, { bitPP: 4, palette: [] })).toThrow(
       /requires a non-empty palette/i,
     );
-    expect(() => encode({ width, height, data }, { bitPP: 8 })).toThrow(
+    expect(() => encode({ width, height, data }, { bitPP: 8, palette: [] })).toThrow(
       /requires a non-empty palette/i,
     );
   });

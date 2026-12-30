@@ -1,14 +1,27 @@
-import { FILE_HEADER_SIZE, INFO_HEADER_SIZE, rowStride } from "./binary";
-import type { BmpImageData, BmpPaletteColor, EncodeOptions, EncodedBmp } from "./types";
+import { FILE_HEADER_SIZE, INFO_HEADER_SIZE, rowStride, toUint8Array } from "./binary";
+import { createPalette } from "./palette";
+import type { BmpEncodeInput, BmpPaletteColor, EncodeOptions, EncodedBmp } from "./types";
 
 const BYTES_PER_PIXEL_ABGR = 4;
 const SUPPORTED_BIT_DEPTHS: readonly number[] = [1, 4, 8, 16, 24, 32];
 /** Bounds the memory of the color lookup for images with millions of distinct colors. */
 const MAX_CACHED_COLORS = 1 << 16;
 
-type ResolvedEncodeOptions = Required<Pick<EncodeOptions, "orientation" | "bitPP">> & {
-  palette: BmpPaletteColor[];
-};
+/** Copies RGBA pixels as ABGR; one pass here keeps the row loops free of a second byte order. */
+function reverseChannels(rgba: Uint8Array): Uint8Array {
+  const abgr = new Uint8Array(rgba.length - (rgba.length % BYTES_PER_PIXEL_ABGR));
+  const source = new DataView(rgba.buffer, rgba.byteOffset, rgba.byteLength);
+  const target = new DataView(abgr.buffer);
+
+  for (let i = 0; i < abgr.length; i += BYTES_PER_PIXEL_ABGR) {
+    target.setUint32(i, source.getUint32(i, false), true);
+  }
+
+  return abgr;
+}
+
+type ResolvedEncodeOptions = Pick<EncodeOptions, "palette" | "fromRGBA"> &
+  Required<Pick<EncodeOptions, "orientation" | "bitPP">>;
 
 function assertPositiveInteger(name: string, value: number): void {
   if (!Number.isInteger(value) || value <= 0) {
@@ -21,14 +34,14 @@ function normalizeEncodeOptions(qualityOrOptions?: number | EncodeOptions): Reso
     return {
       orientation: "top-down",
       bitPP: 24,
-      palette: [],
     };
   }
 
   return {
     orientation: qualityOrOptions.orientation ?? "top-down",
     bitPP: qualityOrOptions.bitPP ?? 24,
-    palette: qualityOrOptions.palette ?? [],
+    ...(qualityOrOptions.palette && { palette: qualityOrOptions.palette }),
+    fromRGBA: qualityOrOptions.fromRGBA ?? false,
   };
 }
 
@@ -42,16 +55,16 @@ class BmpEncoder {
   private readonly palette: BmpPaletteColor[];
   private readonly paletteIndexByColor = new Map<number, number>();
 
-  constructor(imgData: BmpImageData, options: ResolvedEncodeOptions) {
+  constructor(imgData: BmpEncodeInput, options: ResolvedEncodeOptions) {
     // JavaScript callers may pass a plain array.
     const { data } = imgData;
-    this.pixelData = data.BYTES_PER_ELEMENT === 1 ? data : Uint8Array.from(data);
+    const bytes = data.BYTES_PER_ELEMENT === 1 ? toUint8Array(data) : Uint8Array.from(data);
+    this.pixelData = options.fromRGBA ? reverseChannels(bytes) : bytes;
     const { buffer, byteOffset, byteLength } = this.pixelData;
     this.pixelView = new DataView(buffer, byteOffset, byteLength);
     this.width = imgData.width;
     this.height = imgData.height;
     this.options = options;
-    this.palette = this.normalizePalette(options);
 
     assertPositiveInteger("width", this.width);
     assertPositiveInteger("height", this.height);
@@ -65,32 +78,35 @@ class BmpEncoder {
     const minLength = this.width * this.height * BYTES_PER_PIXEL_ABGR;
     if (this.pixelData.length < minLength) {
       throw new Error(
-        `Image data is too short: expected at least ${minLength} bytes for ${this.width}x${this.height} ABGR data.`,
+        `Image data is too short: expected at least ${minLength} bytes for ${this.width}x${this.height} ${options.fromRGBA ? "RGBA" : "ABGR"} data.`,
       );
     }
+
+    this.palette = this.resolvePalette(options);
   }
 
-  private normalizePalette(options: ResolvedEncodeOptions): BmpPaletteColor[] {
-    if (options.bitPP === 1) {
-      const palette = options.palette.length
-        ? options.palette
-        : [
-            { red: 255, green: 255, blue: 255, quad: 0 },
-            { red: 0, green: 0, blue: 0, quad: 0 },
-          ];
-      this.validatePalette(options.bitPP, palette);
-      return palette;
+  private resolvePalette({ bitPP, palette }: ResolvedEncodeOptions): BmpPaletteColor[] {
+    if (bitPP !== 1 && bitPP !== 4 && bitPP !== 8) {
+      return [];
     }
 
-    if (options.bitPP === 4 || options.bitPP === 8) {
-      if (options.palette.length === 0) {
-        throw new Error(`Encoding ${options.bitPP}-bit BMP requires a non-empty palette.`);
-      }
-      this.validatePalette(options.bitPP, options.palette);
-      return options.palette;
+    // An empty palette has always meant the default for 1 bit and an error for 4 and 8 bits.
+    if (bitPP === 1 && !palette?.length) {
+      return [
+        { red: 255, green: 255, blue: 255, quad: 0 },
+        { red: 0, green: 0, blue: 0, quad: 0 },
+      ];
     }
 
-    return [];
+    if (palette === undefined) {
+      return createPalette(this.pixelView, this.width * this.height, 1 << bitPP);
+    }
+
+    if (palette.length === 0) {
+      throw new Error(`Encoding ${bitPP}-bit BMP requires a non-empty palette.`);
+    }
+    this.validatePalette(bitPP, palette);
+    return palette;
   }
 
   private validatePalette(bitPP: 1 | 4 | 8, palette: BmpPaletteColor[]): void {
@@ -124,16 +140,16 @@ class BmpEncoder {
    * Ties go to the first entry.
    */
   private findPaletteIndex(source: number): number {
-    const a = this.pixelData[source] ?? 0xff;
-    const b = this.pixelData[source + 1] ?? 0;
-    const g = this.pixelData[source + 2] ?? 0;
-    const r = this.pixelData[source + 3] ?? 0;
-    const key = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
-    const known = this.paletteIndexByColor.get(key);
+    const pixel = this.pixelView.getUint32(source, true);
+    const known = this.paletteIndexByColor.get(pixel);
     if (known !== undefined) {
       return known;
     }
 
+    const a = pixel & 0xff;
+    const b = (pixel >>> 8) & 0xff;
+    const g = (pixel >>> 16) & 0xff;
+    const r = pixel >>> 24;
     let bestIndex = 0;
     let bestDistance = Number.POSITIVE_INFINITY;
 
@@ -153,7 +169,7 @@ class BmpEncoder {
     if (this.paletteIndexByColor.size >= MAX_CACHED_COLORS) {
       this.paletteIndexByColor.clear();
     }
-    this.paletteIndexByColor.set(key, bestIndex);
+    this.paletteIndexByColor.set(pixel, bestIndex);
 
     return bestIndex;
   }
@@ -299,9 +315,9 @@ class BmpEncoder {
   }
 }
 
-/** Encode ABGR pixels as a BMP file. A number as second argument is ignored, as in bmp-js. */
+/** Encode pixels as a BMP file, by default from ABGR. A number as second argument is ignored, as in bmp-js. */
 export function encode(
-  imgData: BmpImageData,
+  imgData: BmpEncodeInput,
   qualityOrOptions?: number | EncodeOptions,
 ): EncodedBmp {
   const options = normalizeEncodeOptions(qualityOrOptions);
