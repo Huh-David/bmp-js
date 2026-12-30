@@ -6,6 +6,8 @@
     "suspicious": "error"
   },
   "rules": {
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
     "vitest/no-focused-tests": "error"
-  }
+  },
+  "ignorePatterns": ["test/consumer"]
 }

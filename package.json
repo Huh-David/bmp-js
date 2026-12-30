@@ -43,15 +43,25 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs",
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      },
       "default": "./dist/index.js"
     },
     "./sharp": {
-      "types": "./dist/sharp/index.d.ts",
-      "import": "./dist/sharp/index.js",
-      "require": "./dist/sharp/index.cjs",
+      "import": {
+        "types": "./dist/sharp/index.d.ts",
+        "default": "./dist/sharp/index.js"
+      },
+      "require": {
+        "types": "./dist/sharp/index.d.cts",
+        "default": "./dist/sharp/index.cjs"
+      },
       "default": "./dist/sharp/index.js"
     },
     "./package.json": "./package.json"
@@ -64,12 +74,14 @@
     "clean": "rimraf dist coverage",
     "build": "tsup --config tsup.config.ts",
     "test": "npm run build && vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:browser": "vitest --config vitest.browser.config.ts run",
     "test:watch": "vitest",
-    "lint": "oxlint --import-plugin --vitest-plugin src test",
+    "lint": "oxlint",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json --noEmit",
+    "types:check": "tsc --project tsconfig.consumer.json",
     "fixtures:generate": "node scripts/generate-bmp-fixtures.mjs",
     "fixtures:validate": "node scripts/validate-fixture-provenance.mjs",
     "docs:api": "rimraf site/api/reference && typedoc --options typedoc.json",
@@ -78,7 +90,7 @@
     "docs:preview": "vitepress preview site",
     "docs:check": "npm run docs:build",
     "pack:check": "npm pack --dry-run > /dev/null",
-    "check": "npm run format:check && npm run lint && npm run fixtures:validate && npm run typecheck && npm run test && npm run pack:check",
+    "check": "npm run format:check && npm run lint && npm run fixtures:validate && npm run typecheck && npm run test && npm run types:check && npm run pack:check",
     "changeset": "changeset",
     "version-packages": "changeset version && oxfmt --write CHANGELOG.md",
     "release": "changeset publish",
