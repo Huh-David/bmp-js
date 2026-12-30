@@ -18,7 +18,7 @@ export { BmpDecoder } from "./decoder";
 export { BmpEncoder } from "./encoder";
 export { decode, encode, decodeRgba, decodeRgb };
 
-/** @internal Kept for `import bmp from`; the generated API docs list the named exports only. */
+/** Kept for `import bmp from`; new code should use the named exports. */
 const bmp = {
   encode,
   decode,

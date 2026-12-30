@@ -59,5 +59,8 @@ export interface SharpFromBmpOptions {
 
 export type BmpSharpInput = PixelSource;
 export type DecodeForSharpInput = PixelSource;
-export type SharpModule = (typeof import("sharp"))["default"];
+/** `sharp` itself: the default export for ES modules, the module for CommonJS. */
+export type SharpModule = typeof import("sharp") extends { default: infer Default }
+  ? Default
+  : typeof import("sharp");
 export type SharpInstance = ReturnType<SharpModule>;

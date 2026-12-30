@@ -45,7 +45,7 @@ function importMetaUrl(): string | undefined {
  * units, container WORKDIRs, monorepo task runners) would otherwise fail to
  * find an installed `sharp`.
  *
- * The base is derived per format without tsup's `shims` option, which injected
+ * The base is derived per format without the bundler's `shims` option, which injected
  * an eager `fileURLToPath(import.meta.url)` into the chunk shared with the
  * browser-safe main entry and broke bundlers that polyfill `url`. In CJS
  * `__filename` is real; in ESM `import.meta.url` is, and it is converted only

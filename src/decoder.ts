@@ -464,6 +464,7 @@ class BmpDecoder implements DecodedBmp {
   }
 }
 
+/** Decode a BMP file to ABGR pixels, or to RGBA with `toRGBA`. Throws on malformed files. */
 export function decode(bmpData: BmpBinaryInput, options?: DecodeOptions): DecodedBmp {
   return new BmpDecoder(bmpData, options);
 }

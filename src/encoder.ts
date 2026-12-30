@@ -284,6 +284,7 @@ class BmpEncoder {
   }
 }
 
+/** Encode ABGR pixels as a BMP file. A number as second argument is ignored, as in bmp-js. */
 export function encode(
   imgData: BmpImageData,
   qualityOrOptions?: number | EncodeOptions,

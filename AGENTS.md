@@ -7,7 +7,7 @@ This file defines repository-specific guidance for coding agents and contributor
 - Package: `@huh-david/bmp-js`
 - Runtime: Node.js `>=22`
 - Language: TypeScript
-- Module outputs: dual ESM + CommonJS (via `tsup`)
+- Module outputs: dual ESM + CommonJS (via `tsdown`)
 - Public API: `encode` and `decode`
 - Pixel layout in decoded buffers: `ABGR`
 
@@ -45,7 +45,6 @@ This file defines repository-specific guidance for coding agents and contributor
 - Add or update tests for any behavior change.
 - Write codec tests with hand-made bytes and exact expected pixels (`test/helpers.ts`). A roundtrip
   alone hides mistakes that encoder and decoder share.
-- Keep TypeScript on 6.x until tsup and TypeDoc run with 7.
 - Keep fixture-based coverage for bit depths and RLE cases.
 - Keep fixture provenance metadata updated in `docs/fixture-provenance.json`.
 - If decoding/encoding behavior changes intentionally, update snapshots in:

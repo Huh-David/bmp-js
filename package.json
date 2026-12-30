@@ -71,8 +71,7 @@
     "provenance": true
   },
   "scripts": {
-    "clean": "rimraf dist coverage",
-    "build": "tsup --config tsup.config.ts",
+    "build": "tsdown",
     "test": "npm run build && vitest run",
     "test:coverage": "vitest run --coverage",
     "test:browser": "vitest --config vitest.browser.config.ts run",
@@ -84,9 +83,8 @@
     "types:check": "tsc --project tsconfig.consumer.json",
     "fixtures:generate": "node scripts/generate-bmp-fixtures.mjs",
     "fixtures:validate": "node scripts/validate-fixture-provenance.mjs",
-    "docs:api": "rimraf site/api/reference && typedoc --options typedoc.json",
-    "docs:dev": "npm run docs:api && vitepress dev site",
-    "docs:build": "npm run docs:api && vitepress build site",
+    "docs:dev": "vitepress dev site",
+    "docs:build": "vitepress build site",
     "docs:preview": "vitepress preview site",
     "docs:check": "npm run docs:build",
     "pack:check": "npm pack --dry-run > /dev/null",
@@ -94,23 +92,19 @@
     "changeset": "changeset",
     "version-packages": "changeset version && oxfmt --write CHANGELOG.md",
     "release": "changeset publish",
-    "prepack": "npm run clean && npm run build"
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
     "@types/node": "^26.6.12",
-    "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
     "playwright": "1.66.1",
-    "rimraf": "^6.1.7",
     "sharp": "^0.35.6",
-    "tsup": "^9.0.0",
-    "typedoc": "^0.28.20",
-    "typedoc-plugin-markdown": "^4.14.2",
-    "typescript": "^6.0.3",
+    "tsdown": "^0.23.13",
+    "typescript": "^7.1.2",
     "vite": "8.4.6",
     "vitepress": "^1.6.4",
     "vitest": "5.1.2"

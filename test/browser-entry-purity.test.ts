@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * crash at module evaluation if any Node import reaches this graph, so the
  * guarantee has to be asserted against the *built* output rather than `src`.
  *
- * Regression test for tsup's `shims: true`, which injected an eager
+ * Regression test for the bundler option `shims: true`, which injected an eager
  * `fileURLToPath(import.meta.url)` into the chunk shared with the sharp entry
  * and broke `import { decode } from "@huh-david/bmp-js"` on its own.
  */
