@@ -1,6 +1,6 @@
 # Quickstart
 
-You need Node.js 22 or newer.
+Use Node.js 22, 24 or 26. Older versions back to 16 [work too](/compatibility), but no longer get security updates.
 
 ::: code-group
 
@@ -44,7 +44,7 @@ const file = encode(image);
 await writeFile("copy.bmp", file.data);
 ```
 
-This example uses `decode` instead of `decodeRgba`, because `encode` expects the bytes in the order alpha, blue, green, red. If your pixels are in RGBA order, [convert them first](/encode#from-rgba-pixels).
+This example uses `decode` instead of `decodeRgba`, because `encode` expects the bytes in the order alpha, blue, green, red. If your pixels are in RGBA order, call `encode(image, { fromRGBA: true })`. More in [Encode](/encode).
 
 ## CommonJS
 

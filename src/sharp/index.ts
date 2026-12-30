@@ -89,20 +89,14 @@ function toUint8Array(input: PixelSource): Uint8Array {
   return new Uint8Array(input);
 }
 
-function toAbgrData(input: Uint8Array, channels: 3 | 4): Uint8Array {
-  const pixelCount = Math.floor(input.length / channels);
-  const output = new Uint8Array(pixelCount * 4);
+function addAlpha(rgb: Uint8Array): Uint8Array {
+  const output = new Uint8Array((rgb.length / 3) * 4);
 
-  for (let src = 0, dst = 0; src < input.length; src += channels, dst += 4) {
-    const red = input[src] ?? 0;
-    const green = input[src + 1] ?? 0;
-    const blue = input[src + 2] ?? 0;
-    const alpha = channels === 4 ? (input[src + 3] ?? 0xff) : 0xff;
-
-    output[dst] = alpha;
-    output[dst + 1] = blue;
-    output[dst + 2] = green;
-    output[dst + 3] = red;
+  for (let src = 0, dst = 0; src < rgb.length; src += 3, dst += 4) {
+    output[dst] = rgb[src] ?? 0;
+    output[dst + 1] = rgb[src + 1] ?? 0;
+    output[dst + 2] = rgb[src + 2] ?? 0;
+    output[dst + 3] = 0xff;
   }
 
   return output;
@@ -281,6 +275,7 @@ export function encodeFromSharp(
   const bitDepth = normalizeBitDepth(channels, normalized.options.bitDepth);
   const encodeOptions: EncodeOptions = {
     bitPP: bitDepth,
+    fromRGBA: true,
     orientation: normalized.options.topDown ? "top-down" : "bottom-up",
   };
 
@@ -290,7 +285,7 @@ export function encodeFromSharp(
 
   return encode(
     {
-      data: toAbgrData(data, channels),
+      data: channels === 4 ? data : addAlpha(data),
       width,
       height,
     },

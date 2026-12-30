@@ -17,12 +17,25 @@ export interface BmpImageData {
   height: number;
 }
 
+/** Pixels for `encode`. The `ImageData` of a canvas fits as it is, with `fromRGBA`. */
+export interface BmpEncodeInput {
+  /** Four bytes per pixel in ABGR order, or RGBA with `fromRGBA`; top row first. */
+  data: Uint8Array | Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
 export interface EncodeOptions {
+  /** The pixels are in RGBA instead of ABGR order. Default: `false`. */
+  fromRGBA?: boolean;
   /** Row order in the file. Default: `"top-down"`. */
   orientation?: "top-down" | "bottom-up";
   /** Bits per pixel in the file. Default: 24. */
   bitPP?: EncodeBitDepth;
-  /** Required for 4 and 8 bits; 1 bit defaults to white and black. Pixels take the nearest color. */
+  /**
+   * Colors for 1, 4 and 8 bits; pixels take the nearest one. Default: white and black for 1 bit,
+   * otherwise the colors that fit the image best.
+   */
   palette?: BmpPaletteColor[];
 }
 

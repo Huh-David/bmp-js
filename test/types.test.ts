@@ -6,6 +6,7 @@ import {
   decodeRgba,
   encode,
   type BmpBinaryInput,
+  type BmpEncodeInput,
   type BmpImageData,
   type DecodeColorOptions,
   type DecodeOptions,
@@ -20,6 +21,12 @@ describe("type contracts", () => {
     expectTypeOf(encode).toMatchTypeOf<
       (imgData: BmpImageData, qualityOrOptions?: number | EncodeOptions) => EncodedBmp
     >();
+    // What a canvas returns as `ImageData`.
+    expectTypeOf<{
+      data: Uint8ClampedArray;
+      width: number;
+      height: number;
+    }>().toExtend<BmpEncodeInput>();
     expectTypeOf(decode).toMatchTypeOf<
       (bmpData: BmpBinaryInput, options?: DecodeOptions) => DecodedBmp
     >();

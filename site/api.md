@@ -8,15 +8,15 @@ The types below are included from the source at build time.
 function decode(bmpData: BmpBinaryInput, options?: DecodeOptions): DecodedBmp;
 function decodeRgba(bmpData: BmpBinaryInput, options?: DecodeColorOptions): DecodedBmp;
 function decodeRgb(bmpData: BmpBinaryInput, options?: DecodeColorOptions): DecodedRgb;
-function encode(imgData: BmpImageData, options?: EncodeOptions): EncodedBmp;
+function encode(imgData: BmpEncodeInput, options?: EncodeOptions): EncodedBmp;
 ```
 
-| Function     | Result                                                             |
-| ------------ | ------------------------------------------------------------------ |
-| `decode`     | ABGR pixels and header fields; RGBA with `toRGBA`                  |
-| `decodeRgba` | the same with RGBA pixels                                          |
-| `decodeRgb`  | packed RGB pixels, three bytes each                                |
-| `encode`     | a complete BMP file from ABGR pixels, 24 bits per pixel by default |
+| Function     | Result                                                        |
+| ------------ | ------------------------------------------------------------- |
+| `decode`     | ABGR pixels and header fields; RGBA with `toRGBA`             |
+| `decodeRgba` | the same with RGBA pixels                                     |
+| `decodeRgb`  | packed RGB pixels, three bytes each                           |
+| `encode`     | a complete BMP file from ABGR pixels, or RGBA with `fromRGBA` |
 
 All decoders throw an `Error` on malformed files. A default export with the same four functions
 exists for `import bmp from "@huh-david/bmp-js"`.

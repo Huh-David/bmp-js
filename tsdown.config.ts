@@ -6,7 +6,7 @@ export default defineConfig({
   format: ["esm", "cjs"],
   dts: true,
   sourcemap: true,
-  target: "node22",
+  target: "node16",
   platform: "node",
   // Published paths are index.js and index.cjs, not index.mjs.
   fixedExtension: false,

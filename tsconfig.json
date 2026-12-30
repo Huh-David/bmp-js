@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2023"],
+    "lib": ["ES2021", "ES2022.Error"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "types": ["node"],

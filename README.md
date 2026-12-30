@@ -74,7 +74,8 @@ const encoded = encode(
   {
     orientation: "bottom-up", // default: "top-down"
     bitPP: 32, // supported: 1, 4, 8, 16, 24, 32
-    // palette is required for 4/8-bit and optional for 1-bit
+    // fromRGBA: true, // if the pixels are RGBA, such as the ImageData of a canvas
+    // 4/8-bit files get their colors from the image; set a palette to choose them yourself
     // palette: [{ red: 0, green: 0, blue: 0, quad: 0 }, ...],
   },
 );
