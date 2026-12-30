@@ -27,7 +27,7 @@ export interface EncodeOptions {
 }
 
 export interface DecodeOptions {
-  /** Read 16-bit pixels as ARGB1555: the top bit is alpha. Default: `false`. */
+  /** Read 16-bit RGB555 pixels as ARGB1555: the top bit is alpha. Default: `false`. */
   treat16BitAs15BitAlpha?: boolean;
   /** Return RGBA instead of ABGR. Default: `false`. */
   toRGBA?: boolean;

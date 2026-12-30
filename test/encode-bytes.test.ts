@@ -92,6 +92,40 @@ describe("palette matching", () => {
     expect(pixelBytes([row], { bitPP: 8, palette })).toEqual([0, 1, 0, 0]);
   });
 
+  // The encoder caches; this compares it with the plain definition.
+  it.each([
+    ["one quad for all entries", () => 0],
+    ["different quads", (random: () => number) => random() & 0xff],
+  ])("agrees with an exhaustive search for random colors and %s", (_name, quad) => {
+    let state = 42;
+    const random = (): number => {
+      state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
+      return state >>> 12;
+    };
+    // Coarse values make ties and duplicate entries common.
+    const channel = (): number => (random() & 7) * 36;
+    const palette = Array.from({ length: 200 }, () => ({
+      red: channel(),
+      green: channel(),
+      blue: channel(),
+      quad: quad(random),
+    }));
+    const row = Array.from({ length: 4000 }, () => [0, 0, 0, 0].map(() => random() & 0xff));
+
+    const expected = row.map(([a = 0, b = 0, g = 0, r = 0]) => {
+      const distances = palette.map(
+        (color) =>
+          (color.red - r) ** 2 +
+          (color.green - g) ** 2 +
+          (color.blue - b) ** 2 +
+          (color.quad - a) ** 2,
+      );
+      return distances.indexOf(Math.min(...distances));
+    });
+
+    expect(pixelBytes([row], { bitPP: 8, palette })).toEqual(expected);
+  });
+
   it("lets alpha decide between entries of the same color", () => {
     const row = [
       [250, 9, 9, 9],

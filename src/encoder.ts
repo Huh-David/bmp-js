@@ -198,7 +198,11 @@ class BmpEncoder {
         const g = this.pixelData[from + 2] ?? 0;
         const r = this.pixelData[from + 3] ?? 0;
 
-        view.setUint16(target + x * 2, ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3), true);
+        view.setUint16(
+          target + x * 2,
+          (((r >> 3) & 0x1f) << 10) | (((g >> 3) & 0x1f) << 5) | ((b >> 3) & 0x1f),
+          true,
+        );
       }
     });
   }

@@ -11,6 +11,13 @@ const BI_ALPHABITFIELDS = 6;
 
 type IndexedBitDepth = 1 | 4 | 8;
 
+const IS_BIG_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 0;
+
+/** One ABGR pixel as a number whose little-endian bytes are in output order. */
+function packPixel(alpha: number, blue: number, green: number, red: number): number {
+  return alpha | (blue << 8) | (green << 16) | (red << 24);
+}
+
 /** @internal Use `decode`; exported for compatibility. */
 class BmpDecoder implements DecodedBmp {
   private readonly bytes: Uint8Array;
@@ -24,6 +31,9 @@ class BmpDecoder implements DecodedBmp {
   private maskGreen = 0;
   private maskBlue = 0;
   private maskAlpha = 0;
+
+  /** The image as one number per pixel, over the same memory as `data`: one write instead of four. */
+  private pixels = new Uint32Array(0);
 
   fileSize!: number;
   reserved!: number;
@@ -54,7 +64,8 @@ class BmpDecoder implements DecodedBmp {
     this.parseDibHeader();
     this.parsePalette();
     this.decodePixels();
-    if (this.options.toRGBA) {
+    // Big-endian machines store the pixel numbers as RGBA already and need the reversal for ABGR.
+    if (this.options.toRGBA !== IS_BIG_ENDIAN) {
       this.reverseChannels();
     }
   }
@@ -155,12 +166,13 @@ class BmpDecoder implements DecodedBmp {
       this.width *= -1;
     }
 
-    if (this.bitPP === 16 && this.options.treat16BitAs15BitAlpha) {
-      this.bitPP = 15;
-    }
-
     this.validateDimensions();
     this.parseBitMasks();
+
+    // Files with other masks, such as RGB565, have no spare bit for alpha.
+    if (this.bitPP === 16 && this.options.treat16BitAs15BitAlpha && this.hasRgb555Layout) {
+      this.bitPP = 15;
+    }
   }
 
   private validateDimensions(): void {
@@ -171,6 +183,15 @@ class BmpDecoder implements DecodedBmp {
 
   private get hasBitMasks(): boolean {
     return this.compress === BI_BITFIELDS || this.compress === BI_ALPHABITFIELDS;
+  }
+
+  /** RGB555 is also the layout of 16-bit files without masks. */
+  private get hasRgb555Layout(): boolean {
+    const { maskRed, maskGreen, maskBlue } = this;
+    return (
+      (maskRed === 0 && maskGreen === 0 && maskBlue === 0) ||
+      (maskRed === 0x7c00 && maskGreen === 0x03e0 && maskBlue === 0x001f)
+    );
   }
 
   private parseBitMasks(): void {
@@ -249,17 +270,24 @@ class BmpDecoder implements DecodedBmp {
     }
   }
 
+  private allocatePixels(): void {
+    this.pixels = new Uint32Array(this.width * this.height);
+    this.data = new Uint8Array(this.pixels.buffer);
+  }
+
   /** ABGR and RGBA are each other's byte reversal. */
   private reverseChannels(): void {
-    const view = new DataView(this.data.buffer);
-    for (let i = 0; i < this.data.length; i += 4) {
-      view.setUint32(i, view.getUint32(i, false), true);
+    const { pixels } = this;
+    for (let i = 0; i < pixels.length; i += 1) {
+      const pixel = pixels[i] ?? 0;
+      pixels[i] =
+        (pixel << 24) | ((pixel & 0xff00) << 8) | ((pixel >>> 8) & 0xff00) | (pixel >>> 24);
     }
   }
 
   /**
-   * Allocates the image and calls `decodeRow` with the start of each stored row and of the image
-   * row it belongs to. The last row is checked first: a tiny file that claims gigapixels must fail
+   * Allocates the image and calls `decodeRow` with the byte position of each stored row and
+   * the index of the first pixel it fills. The last row is checked first: a tiny file that claims gigapixels must fail
    * before the memory for them is taken.
    */
   private forEachRow(
@@ -270,50 +298,45 @@ class BmpDecoder implements DecodedBmp {
     const lastRow = this.offset + (this.height - 1) * stride;
     this.ensureReadable(lastRow, Math.ceil((this.width * storedBits) / 8), `${this.bitPP}-bit row`);
 
-    this.data = new Uint8Array(this.width * this.height * 4);
+    this.allocatePixels();
 
     for (let row = 0; row < this.height; row += 1) {
       const y = this.bottomUp ? this.height - 1 - row : row;
-      decodeRow(this.offset + row * stride, y * this.width * 4);
+      decodeRow(this.offset + row * stride, y * this.width);
     }
   }
 
-  private setPixel(target: number, alpha: number, blue: number, green: number, red: number): void {
-    this.data[target] = alpha;
-    this.data[target + 1] = blue;
-    this.data[target + 2] = green;
-    this.data[target + 3] = red;
-  }
-
-  /** The palette as ABGR bytes for every possible index; entries the file lacks are white. */
-  private paletteBytes(): Uint8Array {
-    const bytes = new Uint8Array(256 * 4).fill(0xff);
+  /** The packed color of every possible index; entries the file lacks are white. */
+  private paletteColors(): Uint32Array {
+    const colors = new Uint32Array(256).fill(0xffffffff);
     this.palette?.slice(0, 256).forEach(({ red, green, blue }, i) => {
-      bytes.set([blue, green, red], i * 4 + 1);
+      colors[i] = packPixel(0xff, blue, green, red);
     });
-    return bytes;
-  }
-
-  private setPaletteColor(target: number, colors: Uint8Array, index: number): void {
-    const color = index * 4;
-    this.data[target] = 0xff;
-    this.data[target + 1] = colors[color + 1] ?? 0;
-    this.data[target + 2] = colors[color + 2] ?? 0;
-    this.data[target + 3] = colors[color + 3] ?? 0;
+    return colors;
   }
 
   private decodeIndexed(bits: IndexedBitDepth): void {
-    const { bytes, width } = this;
-    const colors = this.paletteBytes();
+    const { view, width } = this;
+    const colors = this.paletteColors();
+
+    if (bits === 8) {
+      this.forEachRow(bits, (source, target) => {
+        for (let x = 0; x < width; x += 1) {
+          this.pixels[target + x] = colors[view.getUint8(source + x)] ?? 0;
+        }
+      });
+      return;
+    }
+
     const pixelsPerByte = 8 / bits;
     const mask = (1 << bits) - 1;
 
     this.forEachRow(bits, (source, target) => {
       for (let x = 0; x < width; x += 1) {
         const position = x % pixelsPerByte;
-        const packed = bytes[source + (x - position) / pixelsPerByte] ?? 0;
+        const packed = view.getUint8(source + (x - position) / pixelsPerByte);
         const index = (packed >> (8 - bits * (position + 1))) & mask;
-        this.setPaletteColor(target + x * 4, colors, index);
+        this.pixels[target + x] = colors[index] ?? 0;
       }
     });
   }
@@ -325,8 +348,7 @@ class BmpDecoder implements DecodedBmp {
     this.forEachRow(16, (source, target) => {
       for (let x = 0; x < width; x += 1) {
         const pixel = view.getUint16(source + x * 2, true);
-        this.setPixel(
-          target + x * 4,
+        this.pixels[target + x] = packPixel(
           (pixel & 0x8000) === 0 ? 0 : 0xff,
           scale[pixel & 31] ?? 0,
           scale[(pixel >> 5) & 31] ?? 0,
@@ -338,7 +360,7 @@ class BmpDecoder implements DecodedBmp {
 
   private decode16Bit(): void {
     const { view, width } = this;
-    const useRgb555 = this.maskRed === 0 && this.maskGreen === 0 && this.maskBlue === 0;
+    const useRgb555 = this.hasRgb555Layout;
     const red = createChannelReader(useRgb555 ? 0x7c00 : this.maskRed, 0);
     const green = createChannelReader(useRgb555 ? 0x03e0 : this.maskGreen, 0);
     const blue = createChannelReader(useRgb555 ? 0x001f : this.maskBlue, 0);
@@ -347,41 +369,31 @@ class BmpDecoder implements DecodedBmp {
     this.forEachRow(16, (source, target) => {
       for (let x = 0; x < width; x += 1) {
         const pixel = view.getUint16(source + x * 2, true);
-        this.setPixel(target + x * 4, alpha(pixel), blue(pixel), green(pixel), red(pixel));
+        this.pixels[target + x] = packPixel(alpha(pixel), blue(pixel), green(pixel), red(pixel));
       }
     });
   }
 
   private decode24Bit(): void {
-    const { bytes, width } = this;
+    const { view, width } = this;
 
     this.forEachRow(24, (source, target) => {
       for (let x = 0; x < width; x += 1) {
         const from = source + x * 3;
-        this.setPixel(
-          target + x * 4,
-          0xff,
-          bytes[from] ?? 0,
-          bytes[from + 1] ?? 0,
-          bytes[from + 2] ?? 0,
-        );
+        const blueGreen = view.getUint16(from, true);
+        this.pixels[target + x] = 0xff | (blueGreen << 8) | (view.getUint8(from + 2) << 24);
       }
     });
   }
 
   private decode32Bit(): void {
-    const { bytes, width } = this;
+    const { view, width } = this;
 
     this.forEachRow(32, (source, target) => {
       for (let x = 0; x < width; x += 1) {
-        const from = source + x * 4;
-        this.setPixel(
-          target + x * 4,
-          bytes[from + 3] ?? 0,
-          bytes[from] ?? 0,
-          bytes[from + 1] ?? 0,
-          bytes[from + 2] ?? 0,
-        );
+        // Stored as BGRA: moving alpha to the front gives ABGR.
+        const stored = view.getUint32(source + x * 4, true);
+        this.pixels[target + x] = (stored << 8) | (stored >>> 24);
       }
     });
   }
@@ -396,7 +408,7 @@ class BmpDecoder implements DecodedBmp {
     this.forEachRow(32, (source, target) => {
       for (let x = 0; x < width; x += 1) {
         const pixel = view.getUint32(source + x * 4, true);
-        this.setPixel(target + x * 4, alpha(pixel), blue(pixel), green(pixel), red(pixel));
+        this.pixels[target + x] = packPixel(alpha(pixel), blue(pixel), green(pixel), red(pixel));
       }
     });
   }
@@ -407,13 +419,14 @@ class BmpDecoder implements DecodedBmp {
    */
   private decodeRle(bits: 4 | 8): void {
     const { width, height } = this;
-    const colors = this.paletteBytes();
+    const colors = this.paletteColors();
     const rowStep = this.bottomUp ? -1 : 1;
     let position = this.offset;
     let x = 0;
     let y = this.bottomUp ? height - 1 : 0;
 
-    this.data = new Uint8Array(width * height * 4).fill(0xff);
+    this.allocatePixels();
+    this.pixels.fill(0xffffffff);
 
     const next = (): number => {
       this.ensureReadable(position, 1, "uint8");
@@ -424,7 +437,7 @@ class BmpDecoder implements DecodedBmp {
     const paint = (packed: number, pixelInRun: number): void => {
       if (x < width && y >= 0 && y < height) {
         const index = bits === 8 ? packed : pixelInRun % 2 === 0 ? packed >> 4 : packed & 0x0f;
-        this.setPaletteColor((y * width + x) * 4, colors, index);
+        this.pixels[y * width + x] = colors[index] ?? 0;
       }
       x += 1;
     };

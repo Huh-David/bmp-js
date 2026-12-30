@@ -36,6 +36,19 @@ describe("direct color pixels", () => {
     ]);
   });
 
+  it("applies treat16BitAs15BitAlpha only to files with the RGB555 layout", () => {
+    const options = { treat16BitAs15BitAlpha: true };
+    const rgb555 = { bitPP: 16, compress: 3, masks: [0x7c00, 0x03e0, 0x001f] };
+    const rgb565 = { bitPP: 16, compress: 3, masks: [0xf800, 0x07e0, 0x001f] };
+
+    expect(pixels({ ...rgb555, pixels: [...word(0x7c00), 0, 0] }, 1, options)).toEqual([
+      [0, 0, 0, 255],
+    ]);
+    expect(pixels({ ...rgb565, pixels: [...word(0xf800), 0, 0] }, 1, options)).toEqual([
+      [255, 0, 0, 0xf8],
+    ]);
+  });
+
   it("applies RGB565 masks", () => {
     const row = [0xf800, 0x07e0, 0x001f, 0].flatMap(word);
     const masks = [0xf800, 0x07e0, 0x001f];

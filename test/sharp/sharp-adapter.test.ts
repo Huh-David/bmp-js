@@ -270,6 +270,16 @@ describe("sharp adapter", () => {
     expect(encodeFromSharp(data.buffer, info, options)).toEqual(expected);
   });
 
+  it("keeps the options when they also carry the image info", () => {
+    const data = new Uint8Array(8);
+    const info = { width: 1, height: 2, channels: 4 };
+    const options = { bitDepth: 24, topDown: true } as const;
+
+    expect(encodeFromSharp({ data, info }, { ...info, ...options })).toEqual(
+      encodeFromSharp({ data, info }, options),
+    );
+  });
+
   it.each([
     [{ width: 0, height: 1, channels: 4 }, "info.width must be a positive integer."],
     [{ width: 1, height: 1.5, channels: 4 }, "info.height must be a positive integer."],

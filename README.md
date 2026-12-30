@@ -99,7 +99,7 @@ import { decode } from "@huh-david/bmp-js";
 
 const decoded = decode(inputBytes, {
   toRGBA: true, // return RGBA instead of default ABGR
-  treat16BitAs15BitAlpha: true, // read 16-bit pixels as ARGB1555, the top bit is alpha
+  treat16BitAs15BitAlpha: true, // read RGB555 pixels as ARGB1555, the top bit is alpha
 });
 ```
 

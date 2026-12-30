@@ -1,7 +1,6 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { toUint8Array } from "../binary";
 import { decode } from "../decoder";
 import { encode } from "../encoder";
 import type { EncodeOptions } from "../types";
@@ -24,7 +23,7 @@ import type {
 /**
  * Reads `import.meta.url` without letting the CJS build trip over it.
  *
- * esbuild rewrites `import.meta` in CJS output rather than failing the build,
+ * Bundlers rewrite `import.meta` in CJS output rather than failing the build,
  * and the replacement is not guaranteed to yield a usable `file:` URL, so the
  * result is treated as untrusted in both formats.
  */
@@ -60,7 +59,7 @@ function resolveRequireBase(): string {
   }
 
   // `import.meta` is a syntax error in CJS, so it is reached only through the
-  // ESM branch that esbuild keeps after format-specific dead-code elimination.
+  // ESM branch that the bundler keeps after format-specific dead-code elimination.
   const metaUrl = importMetaUrl();
 
   if (metaUrl !== undefined && metaUrl.startsWith("file:")) {
@@ -79,6 +78,15 @@ let cachedRequire: NodeRequire | undefined;
 function getRequire(): NodeRequire {
   cachedRequire ??= createRequire(resolveRequireBase());
   return cachedRequire;
+}
+
+/** More lenient than the core: the adapter has always accepted plain number arrays from JavaScript. */
+function toUint8Array(input: PixelSource): Uint8Array {
+  if (ArrayBuffer.isView(input)) {
+    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+  }
+
+  return new Uint8Array(input);
 }
 
 function toAbgrData(input: Uint8Array, channels: 3 | 4): Uint8Array {
@@ -143,28 +151,32 @@ function normalizeBitDepth(
   return channels === 4 ? 32 : 24;
 }
 
+/** Second argument of `encodeFromSharp`: which of the two it is depends on the first argument. */
+type InfoOrOptions = Partial<SharpRawInfo> & EncodeBmpOptions;
+
 function normalizeEncodeFromSharpArgs(
   inputOrData: SharpRawLike | SharpRawFlatLike | PixelSource,
-  infoOrOptions?: SharpRawInfo | EncodeBmpOptions,
-  maybeOptions?: EncodeBmpOptions,
+  infoOrOptions: InfoOrOptions = {},
+  maybeOptions: EncodeBmpOptions = {},
 ): { data: Uint8Array; info: SharpRawInfo; options: EncodeBmpOptions } {
   if (typeof inputOrData === "object" && inputOrData !== null) {
-    if (infoOrOptions && "width" in infoOrOptions && !("data" in inputOrData)) {
+    if ("info" in inputOrData) {
       return {
-        data: toUint8Array(inputOrData),
-        info: infoOrOptions,
-        options: maybeOptions ?? {},
+        data: toUint8Array(inputOrData.data),
+        info: inputOrData.info,
+        options: infoOrOptions,
       };
     }
 
-    const options = infoOrOptions && !("width" in infoOrOptions) ? infoOrOptions : {};
+    const isFlat = "data" in inputOrData;
+    const { width, height, channels } = isFlat ? inputOrData : infoOrOptions;
 
-    if ("info" in inputOrData) {
-      return { data: toUint8Array(inputOrData.data), info: inputOrData.info, options };
-    }
-
-    if ("data" in inputOrData && "width" in inputOrData) {
-      return { data: toUint8Array(inputOrData.data), info: inputOrData, options };
+    if (width !== undefined && height !== undefined && channels !== undefined) {
+      return {
+        data: toUint8Array(isFlat ? inputOrData.data : inputOrData),
+        info: { width, height, channels },
+        options: isFlat ? infoOrOptions : maybeOptions,
+      };
     }
   }
 
@@ -236,7 +248,7 @@ export function encodeFromSharp(
 ): Uint8Array;
 export function encodeFromSharp(
   inputOrData: SharpRawLike | SharpRawFlatLike | PixelSource,
-  infoOrOptions?: SharpRawInfo | EncodeBmpOptions,
+  infoOrOptions?: InfoOrOptions,
   maybeOptions?: EncodeBmpOptions,
 ): Uint8Array {
   const normalized = normalizeEncodeFromSharpArgs(inputOrData, infoOrOptions, maybeOptions);
