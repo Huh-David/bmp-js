@@ -49,6 +49,7 @@ describe("decode input", () => {
 
 describe("decode errors", () => {
   it.each([
+    ["another file signature", patched(0, 0x4d43, 2), "Invalid BMP file signature"],
     ["a pixel offset inside the file header", patched(10, 13), "Invalid pixel data offset: 13"],
     ["header sizes between CORE and INFO", patched(14, 20), "Unsupported DIB header size: 20"],
     ["an unknown bit depth", patched(28, 48, 2), "Unsupported BMP bit depth: 48"],
