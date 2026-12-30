@@ -38,6 +38,8 @@ describe("RLE8", () => {
     expect(drawRle(8, 3, 1, [9, 1, ...END])).toEqual(["RRR"]);
     expect(drawRle(8, 3, 1, [2, 1, 0, 4, 2, 3, 4, 0, ...END])).toEqual(["RRG"]);
     expect(drawRle(8, 3, 1, [3, 1, ...EOL, 3, 2, ...END])).toEqual(["RRR"]);
+    // A long run must not spill into the next row.
+    expect(drawRle(8, 3, -2, [5, 1, ...END])).toEqual(["RRR", "..."]);
   });
 
   it("stops at the end marker and accepts a missing one", () => {

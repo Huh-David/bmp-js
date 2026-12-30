@@ -33,6 +33,13 @@ describe("decode input", () => {
     expect(Array.from(decode(foreign).data)).toEqual(pixel);
   });
 
+  it("reads a negative width as its absolute value", () => {
+    const decoded = decode(patched(18, -1 >>> 0));
+
+    expect(decoded.width).toBe(1);
+    expect(Array.from(decoded.data)).toEqual(pixel);
+  });
+
   it("exposes the pixels through getData as the original bmp-js does", () => {
     const decoded = decode(bmp);
 
@@ -42,6 +49,7 @@ describe("decode input", () => {
 
 describe("decode errors", () => {
   it.each([
+    ["a pixel offset inside the file header", patched(10, 13), "Invalid pixel data offset: 13"],
     ["header sizes between CORE and INFO", patched(14, 20), "Unsupported DIB header size: 20"],
     ["an unknown bit depth", patched(28, 48, 2), "Unsupported BMP bit depth: 48"],
     ["a zero width", patched(18, 0), "Invalid BMP dimensions: 0x1"],

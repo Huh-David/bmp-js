@@ -74,6 +74,15 @@ describe("direct color pixels", () => {
     ]);
   });
 
+  // The search for the end of the mask must stop at bit 32.
+  it("reads a mask that covers all 32 bits", () => {
+    const masks = [0xffffffff, 0x0000ff00, 0x000000ff];
+
+    expect(pixels({ bitPP: 32, compress: 3, masks, pixels: dword(0x81624324) }, 1)).toEqual([
+      [255, 0x24, 0x43, 0x81],
+    ]);
+  });
+
   it("falls back to BGRA channel positions for empty 32-bit masks", () => {
     const row = dword(0x11223344);
 
