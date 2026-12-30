@@ -75,12 +75,6 @@ class BmpDecoder implements DecodedBmp {
     return this.view.getUint16(offset, true);
   }
 
-  private readInt16LE(offset = this.pos): number {
-    this.ensureReadable(offset, 2, "int16");
-    if (offset === this.pos) this.pos += 2;
-    return this.view.getInt16(offset, true);
-  }
-
   private readUInt32LE(offset = this.pos): number {
     this.ensureReadable(offset, 4, "uint32");
     if (offset === this.pos) this.pos += 4;

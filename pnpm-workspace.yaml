@@ -2,10 +2,6 @@ overrides:
   "esbuild@>=0.27.3 <0.28.1": ^0.28.1
   vitepress>vite: ^6.4.3
 
-onlyBuiltDependencies:
-  - esbuild
-  - sharp
-
 allowBuilds:
   esbuild: true
   sharp: true
