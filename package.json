@@ -87,6 +87,7 @@
     "docs:dev": "vitepress dev site",
     "docs:build": "vitepress build site",
     "docs:preview": "vitepress preview site",
+    "docs:stamps": "npm run build && node scripts/docs-stamps.mjs",
     "docs:check": "npm run docs:build",
     "pack:check": "npm pack --dry-run > /dev/null",
     "check": "npm run format:check && npm run lint && npm run fixtures:validate && npm run typecheck && npm run test && npm run types:check && npm run pack:check",

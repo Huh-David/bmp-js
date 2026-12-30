@@ -1,65 +1,31 @@
-# Migration
+# Move from bmp-js
 
-Move from legacy `bmp-js`/`bmp-ts` usage to `@huh-david/bmp-js` with minimal risk.
-
-## 1. Install
+`decode` and `encode` work as in `bmp-js` and `bmp-ts`, with the same pixel order. For most projects the new import is the whole change.
 
 ```bash
-pnpm remove bmp-js bmp-ts
-pnpm add @huh-david/bmp-js
+npm uninstall bmp-js bmp-ts
+npm install @huh-david/bmp-js
 ```
-
-## 2. Update imports
-
-### ESM
 
 ```ts
-import { decode, encode } from "@huh-david/bmp-js";
+import bmp from "bmp-js"; // [!code --]
+import bmp from "@huh-david/bmp-js"; // [!code ++]
+
+const image = bmp.decode(bytes);
 ```
 
-### CommonJS
+With CommonJS, `require("@huh-david/bmp-js")` has `decode` and `encode` as before.
 
-```js
-const { decode, encode } = require("@huh-david/bmp-js");
-```
+## What is different
 
-## 3. Handle output byte order explicitly
+- **Node.js:** version 22 or newer.
+- **Alpha:** files without transparency get an alpha of 255. `bmp-js` returns 0, which makes the picture invisible wherever alpha counts. Remove code that corrects this.
+- **Result type:** `data` is a `Uint8Array`, not a `Buffer`. Where you need a `Buffer`, use `Buffer.from(data.buffer, data.byteOffset, data.byteLength)`.
+- **Colors:** files with a V5 header, RGB565 pixels or RLE compression come out right.
+- **Damaged files:** they throw an `Error`. So do images above 100 million pixels, unless you [raise the limit](/decode#files-from-strangers).
 
-Default decode output stays `ABGR` for compatibility.
+If you converted ABGR to RGBA by hand, `decodeRgba` replaces that loop.
 
-Use one of these when consumers expect RGB-style ordering:
+## Let an AI agent do it
 
-```ts
-import { decode, decodeRgba, decodeRgb } from "@huh-david/bmp-js";
-
-const abgr = decode(input); // default, compatibility-safe
-const rgba = decodeRgba(input); // explicit RGBA helper
-const rgb = decodeRgb(input); // packed RGB helper (3 channels)
-```
-
-## 4. Sharp integration (optional)
-
-```ts
-import sharp from "sharp";
-import { sharpFromBmp, encodeFromSharp } from "@huh-david/bmp-js/sharp";
-
-const png = await sharpFromBmp(bmpBytes, sharp).resize(800).png().toBuffer();
-
-const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-const bmp = encodeFromSharp({ data, info }, { bitDepth: 32 });
-```
-
-## 5. Verify migration
-
-Run the same quality checks we use in CI:
-
-```bash
-pnpm check
-pnpm test:browser
-```
-
-## AI-assisted migration
-
-Use this ready-made prompt to migrate another codebase with an AI coding agent:
-
-- Prompt file: [`docs/ai-migration-prompt.md`](https://github.com/Huh-David/bmp-js/blob/master/docs/ai-migration-prompt.md)
+There is a [prompt for coding agents](https://github.com/Huh-David/bmp-js/blob/master/docs/ai-migration-prompt.md) that covers imports, pixel order and tests.

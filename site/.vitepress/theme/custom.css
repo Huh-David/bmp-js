@@ -1,168 +1,353 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap");
+/*
+ * A stamp album: green album card, white paper, and carmine only for what can be clicked or copied.
+ * Classes that start with VP belong to the VitePress default theme.
+ */
 
-:root {
-  --vp-font-family-base: "IBM Plex Sans", "Segoe UI", sans-serif;
-  --vp-font-family-mono: "IBM Plex Mono", "SFMono-Regular", monospace;
-  --vp-c-brand-1: #1d4ed8;
-  --vp-c-brand-2: #3b82f6;
-  --vp-c-brand-3: #60a5fa;
-  --vp-c-brand-soft: rgba(59, 130, 246, 0.16);
-  --bmp-hero-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.95), rgba(239, 246, 255, 0.8));
-  --bmp-hero-border: rgba(30, 64, 175, 0.14);
-  --bmp-card-bg: rgba(255, 255, 255, 0.86);
-  --bmp-card-border: rgba(100, 116, 139, 0.2);
-  --bmp-text-strong: #0f172a;
-  --bmp-text-muted: #334155;
-  --bmp-action-bg: #eff6ff;
-  --bmp-action-bg-hover: #dbeafe;
-  --bmp-action-border: rgba(59, 130, 246, 0.32);
-  --bmp-action-text: #1d4ed8;
+@font-face {
+  font-family: "Familjen Grotesk";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/familjen-grotesk-latin.woff2") format("woff2");
 }
 
-.dark {
-  --vp-c-brand-1: #93c5fd;
-  --vp-c-brand-2: #bfdbfe;
-  --vp-c-brand-3: #dbeafe;
-  --vp-c-brand-soft: rgba(147, 197, 253, 0.2);
-  --bmp-hero-bg: linear-gradient(155deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.82));
-  --bmp-hero-border: rgba(148, 163, 184, 0.32);
-  --bmp-card-bg: rgba(15, 23, 42, 0.82);
-  --bmp-card-border: rgba(148, 163, 184, 0.28);
-  --bmp-text-strong: #e2e8f0;
-  --bmp-text-muted: #cbd5e1;
-  --bmp-action-bg: rgba(30, 64, 175, 0.18);
-  --bmp-action-bg-hover: rgba(59, 130, 246, 0.28);
-  --bmp-action-border: rgba(96, 165, 250, 0.35);
-  --bmp-action-text: #bfdbfe;
+@font-face {
+  font-family: "Source Sans 3";
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/source-sans-3-latin.woff2") format("woff2");
+}
+
+:root {
+  --album-card: #0f4a3c;
+  --album-card-raised: #1c5a4a;
+  --album-copy: #b3123f;
+  --album-heading: "Familjen Grotesk", system-ui, sans-serif;
+
+  --vp-font-family-base: "Source Sans 3", system-ui, sans-serif;
+  --vp-nav-bg-color: var(--album-card);
+  --vp-code-color: var(--vp-c-text-1);
+  --vp-code-block-color: var(--vp-c-text-1);
+  --vp-code-tab-divider: transparent;
+}
+
+/* The menus inside the green masthead go back to paper. */
+:root,
+.VPNavBar .VPMenu {
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #e4eee9;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #e4eee9;
+  --vp-c-text-1: #12241f;
+  --vp-c-text-2: #3f574e;
+  --vp-c-text-3: #4d685d;
+  --vp-c-divider: #c4d6cd;
+  --vp-c-gutter: #c4d6cd;
+  --vp-c-border: #8ba69a;
+  --vp-c-default-soft: #e4eee9;
+  --vp-c-brand-1: #b3123f;
+  --vp-c-brand-2: #8f0c31;
+  --vp-c-brand-3: #b3123f;
+  --vp-c-brand-soft: #b3123f1f;
+}
+
+.dark,
+.dark .VPNavBar .VPMenu {
+  --vp-c-bg: #0c1c17;
+  --vp-c-bg-alt: #142b23;
+  --vp-c-bg-elv: #142b23;
+  --vp-c-bg-soft: #142b23;
+  --vp-c-text-1: #e6efeb;
+  --vp-c-text-2: #b2c5bd;
+  --vp-c-text-3: #8fa69c;
+  --vp-c-divider: #2b483d;
+  --vp-c-gutter: #2b483d;
+  --vp-c-border: #5d7a6e;
+  --vp-c-default-soft: #1b382e;
+  --vp-c-brand-1: #ff9db3;
+  --vp-c-brand-2: #ffc2cf;
+  --vp-c-brand-3: #ff9db3;
+  --vp-c-brand-soft: #ff9db329;
+}
+
+:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+/* Masthead */
+
+.VPNavBar,
+.dark .VPNavBar {
+  --vp-c-bg-alt: var(--album-card-raised);
+  --vp-c-text-1: #ffffff;
+  --vp-c-text-2: #d5e6df;
+  --vp-c-divider: transparent;
+  --vp-c-gutter: transparent;
+  --vp-c-brand-1: #ffffff;
+  --vp-input-border-color: #8db5a7;
+  --vp-input-switch-bg-color: var(--album-card-raised);
+}
+
+.VPNavBar.VPNavBar {
+  background-color: var(--album-card) !important;
+}
+
+.VPNavBarTitle .title {
+  font: 700 21px var(--album-heading);
+}
+
+.VPNavBar .VPNavBarMenuLink {
+  font-size: 16px;
+}
+
+.VPNavBar .VPNavBarMenuLink:hover,
+.VPNavBar .VPNavBarMenuLink.active {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.VPNavBar .DocSearch-Button {
+  border-radius: 0;
+}
+
+.VPNavBar .VPSwitchAppearance .check {
+  background-color: #ffffff;
+}
+
+.VPNavBar .VPSwitchAppearance .check .icon [class^="vpi-"] {
+  color: var(--album-card);
+}
+
+/* Sidebar: the open page is a white tab that runs into the sheet. */
+
+.VPSidebar .VPSidebarItem .text {
+  font-size: 16px;
+}
+
+.VPSidebar .VPSidebarItem.level-0 > .item > .text {
+  padding: 4px 14px;
+  font: 700 15px/24px var(--album-heading);
+}
+
+.VPSidebar .VPSidebarItem.level-1 > .item > .link {
+  padding: 3px 14px;
+}
+
+.VPSidebar .VPSidebarItem.level-1 .text {
+  color: var(--vp-c-text-1);
+  font-weight: 400;
+}
+
+.VPSidebar .VPSidebarItem.level-1.is-active > .item {
+  background-color: var(--vp-c-bg);
+}
+
+.VPSidebar .VPSidebarItem.level-1.is-active > .item .link > .text {
+  color: var(--vp-c-text-1);
+  font-weight: 600;
+}
+
+@media (min-width: 960px) {
+  .VPSidebar {
+    padding-right: 0 !important;
+  }
+}
+
+/* Text */
+
+.vp-doc {
+  font-size: 17px;
 }
 
 .vp-doc h1,
 .vp-doc h2,
-.vp-doc h3,
-.vp-doc .title {
-  font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+.vp-doc h3 {
+  font-family: var(--album-heading);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.vp-doc h1 {
+  font-size: 38px;
+  line-height: 1.1;
+}
+
+.vp-doc h2 {
+  margin-top: 40px;
+  border-top: 0;
+  padding-top: 0;
+  font-size: 26px;
+}
+
+.vp-doc p,
+.vp-doc li {
+  max-width: 70ch;
+}
+
+.vp-doc table {
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-doc th {
+  color: var(--vp-c-text-1);
+  font-size: 15px;
+}
+
+.vp-doc td {
+  font-size: 16px;
+}
+
+.vp-doc tr:nth-child(2n) {
+  background-color: transparent;
+}
+
+.vp-doc th,
+.vp-doc td {
+  border-width: 0 0 1px;
+}
+
+.vp-doc :not(pre) > code,
+.vp-doc div[class*="language-"],
+.vp-doc .vp-code-group .tabs,
+.vp-doc .custom-block,
+.vp-doc [class*="language-"] > button.copy {
+  border-radius: 0;
+}
+
+/* Start page */
+
+.album-page .vp-doc h1 {
+  margin-bottom: 16px;
+  font-size: clamp(34px, 6cqi, 52px);
+  line-height: 1.05;
   letter-spacing: -0.02em;
 }
 
-.layout {
-  background:
-    radial-gradient(1000px 460px at 12% -6%, rgba(29, 78, 216, 0.14), transparent 64%),
-    radial-gradient(900px 500px at 88% -8%, rgba(2, 132, 199, 0.12), transparent 68%);
+.album {
+  container-type: inline-size;
 }
 
-.dark .layout {
-  background:
-    radial-gradient(1000px 460px at 12% -6%, rgba(59, 130, 246, 0.2), transparent 64%),
-    radial-gradient(900px 500px at 88% -8%, rgba(2, 132, 199, 0.18), transparent 68%);
+.album-opening .stamp {
+  display: none;
 }
 
-.dark .vp-doc a {
-  color: #93c5fd;
-  text-decoration-color: rgba(147, 197, 253, 0.72);
-  text-underline-offset: 2px;
+.album-install div[class*="language-"] {
+  width: fit-content;
+  max-width: 100%;
+  background-color: var(--album-copy);
 }
 
-.dark .vp-doc a:hover {
-  color: #dbeafe;
-  text-decoration-color: rgba(219, 234, 254, 0.86);
+.vp-doc .album-install div[class*="language-"] {
+  margin: 20px 0;
 }
 
-.bmp-hero {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--bmp-hero-border);
-  border-radius: 20px;
-  padding: 2.5rem 1.4rem;
-  background: var(--bmp-hero-bg);
-  animation: hero-enter 0.45s ease-out;
+.album-install pre {
+  padding: 12px 0 !important;
 }
 
-.bmp-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(125deg, rgba(37, 99, 235, 0.06), transparent 45%);
+.album-install pre code {
+  padding: 0 72px 0 20px !important;
 }
 
-.bmp-hero > * {
-  position: relative;
+.album-install pre code span {
+  color: #ffffff !important;
 }
 
-.bmp-hero p {
-  font-size: 1.03rem;
-  color: var(--bmp-text-muted);
+.album-install span.lang {
+  display: none;
 }
 
-.bmp-hero h1 {
-  color: var(--bmp-text-strong);
+.vp-doc .album-install [class*="language-"] > button.copy {
+  top: 4px;
+  border-color: transparent;
+  background-color: #ffffff;
+  opacity: 1;
 }
 
-.bmp-actions {
-  margin-top: 1rem;
-}
-
-.bmp-actions p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem;
+.stamp {
   margin: 0;
+  padding: 14px;
+  background-color: #ffffff;
+  /* Punches the holes into the outer 8 pixels only; the paper inside stays whole. */
+  mask:
+    radial-gradient(circle, #0000 4px, #000 4.5px) -8px -8px / 16px 16px round,
+    linear-gradient(#000 0 0) center / calc(100% - 16px) calc(100% - 16px) no-repeat;
+  mask-composite: add;
 }
 
-.bmp-actions a {
-  border: 1px solid var(--bmp-action-border);
-  border-radius: 999px;
-  padding: 0.42rem 0.8rem;
-  color: var(--bmp-action-text);
-  background: var(--bmp-action-bg);
-  text-decoration: none;
-  font-weight: 600;
-  transition:
-    background-color 0.16s ease,
-    transform 0.16s ease;
+.stamp img {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
 }
 
-.bmp-actions a:hover {
-  background: var(--bmp-action-bg-hover);
-  transform: translateY(-1px);
+.stamp figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  color: var(--album-card);
+  font: 600 14px/1.2 var(--album-heading);
 }
 
-.bmp-grid {
+.stamp strong {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.album-sheet {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.8rem;
-  margin-top: 1.3rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin: 32px 0 12px;
+  padding: 22px;
+  background-color: var(--album-card);
 }
 
-.bmp-card {
-  border: 1px solid var(--bmp-card-border);
-  border-radius: 14px;
-  background: var(--bmp-card-bg);
-  padding: 0.9rem;
-}
-
-.bmp-card h3 {
-  margin: 0 0 0.35rem;
-  font-size: 1rem;
-  color: var(--bmp-text-strong);
-}
-
-.bmp-card p {
-  color: var(--bmp-text-muted);
-}
-
-.vp-doc div[class*="language-"] {
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  box-shadow: 0 14px 30px -24px rgba(37, 99, 235, 0.45);
-}
-
-@keyframes hero-enter {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+@container (min-width: 480px) {
+  .album-sheet {
+    grid-template-columns: repeat(3, 1fr);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+}
+
+@container (min-width: 900px) {
+  .album-opening {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    gap: 56px;
+    align-items: start;
   }
+
+  .album-opening > .album-mount {
+    padding: 30px;
+    background-color: var(--album-card);
+  }
+
+  .album-opening .stamp {
+    display: block;
+  }
+
+  .album-opening .stamp strong {
+    font-size: 52px;
+  }
+
+  .album-sheet {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+/* The benchmark table is wider than a phone: the names stay in view while the numbers scroll. */
+
+.benchmark-page .vp-doc td:first-child,
+.benchmark-page .vp-doc th:first-child {
+  position: sticky;
+  left: 0;
+  background-color: var(--vp-c-bg);
+}
+
+.benchmark-page .vp-doc tbody tr:first-child td {
+  font-weight: 600;
 }

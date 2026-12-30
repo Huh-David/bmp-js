@@ -23,6 +23,7 @@ This file defines repository-specific guidance for coding agents and contributor
 - `src/` library source
 - `fixtures/` BMP fixtures used by tests
 - `test/` Vitest suite
+- `site/` documentation, written for newcomers: a working example comes before the explanation. `pnpm docs:stamps` redraws the BMP files on its start page, and the benchmark page includes `bench/README.md`
 - `bench/` comparison with similar packages (`pnpm bench`), with its own dependencies
 - `.changeset/` release metadata
 - `.github/workflows/` CI and release automation

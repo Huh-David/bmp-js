@@ -1,71 +1,53 @@
 # Quickstart
 
-Install:
+You need Node.js 22 or newer.
 
-```bash
+::: code-group
+
+```bash [npm]
+npm install @huh-david/bmp-js
+```
+
+```bash [pnpm]
 pnpm add @huh-david/bmp-js
 ```
 
-## ESM
+```bash [yarn]
+yarn add @huh-david/bmp-js
+```
+
+:::
+
+## Read a file
+
+```ts
+import { decodeRgba } from "@huh-david/bmp-js";
+import { readFile } from "node:fs/promises";
+
+const image = decodeRgba(await readFile("photo.bmp"));
+
+console.log(image.width, image.height);
+console.log(image.data.subarray(0, 4)); // first pixel: red, green, blue, alpha
+```
+
+`data` holds four bytes per pixel and starts at the top left, whatever the bit depth of the file. More in [Decode](/decode).
+
+## Write a file
 
 ```ts
 import { decode, encode } from "@huh-david/bmp-js";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 
-const input = readFileSync("./in.bmp");
-const decoded = decode(input);
+const image = decode(await readFile("photo.bmp"));
+const file = encode(image);
 
-const encoded = encode({
-  data: decoded.data,
-  width: decoded.width,
-  height: decoded.height,
-});
-
-writeFileSync("./out.bmp", encoded.data);
+await writeFile("copy.bmp", file.data);
 ```
+
+This example uses `decode` instead of `decodeRgba`, because `encode` expects the bytes in the order alpha, blue, green, red. If your pixels are in RGBA order, [convert them first](/encode#from-rgba-pixels).
 
 ## CommonJS
 
 ```js
-const { decode, encode } = require("@huh-david/bmp-js");
-const { readFileSync, writeFileSync } = require("node:fs");
-
-const decoded = decode(readFileSync("./in.bmp"));
-const encoded = encode(decoded);
-
-writeFileSync("./out.bmp", encoded.data);
-```
-
-## 60-Second Roundtrip
-
-```ts
-import { decode, encode } from "@huh-david/bmp-js";
-import { readFileSync, writeFileSync } from "node:fs";
-
-const decoded = decode(readFileSync("./in.bmp"), { toRGBA: false });
-const roundtrip = encode(
-  {
-    data: decoded.data,
-    width: decoded.width,
-    height: decoded.height,
-  },
-  {
-    bitPP: 24,
-    orientation: "top-down",
-  },
-);
-
-writeFileSync("./roundtrip.bmp", roundtrip.data);
-```
-
-Decoded pixel layout is `ABGR` by default.  
-Set `toRGBA: true` for RGBA output.
-
-## RGB/RGBA Helpers
-
-```ts
-import { decodeRgb, decodeRgba } from "@huh-david/bmp-js";
-
-const rgba = decodeRgba(inputBytes); // DecodedBmp with RGBA data
-const rgb = decodeRgb(inputBytes); // packed RGB bytes + width/height metadata
+const { decodeRgba } = require("@huh-david/bmp-js");
 ```

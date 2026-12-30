@@ -1,12 +1,8 @@
 # Benchmark
 
-```bash
-pnpm bench
-```
+How long does a call take, are the colors right, and how much memory can a 70-byte file claim that says it has 10,000 x 10,000 pixels? This compares the package with seven others that read BMP files.
 
-This compares the package with seven others that read BMP files. It takes about 30 seconds and checks three things: how long a call takes, whether the colors are right, and how much memory a 70-byte file that claims 10,000 x 10,000 pixels can claim.
-
-The figures are CPU milliseconds for a 1000 x 1000 picture, measured in December 2026 on an Apple M2 Max with Node.js 26.15. Lower is better. Each library runs in its own process, and the best of all calls within 400 ms counts.
+The figures are CPU milliseconds for a 1000 x 1000 picture, measured in December 2026 on an Apple M2 Max with Node.js 26.15. Lower is better.
 
 |                            | 24-bit             | 24-bit, odd width  | 24-bit, V5 header  | 32-bit | 16-bit RGB565 | 8-bit palette        | 8-bit RLE          | write 24-bit | 70-byte file     |
 | -------------------------- | ------------------ | ------------------ | ------------------ | ------ | ------------- | -------------------- | ------------------ | ------------ | ---------------- |
@@ -31,4 +27,10 @@ What the notes mean:
 
 Not every library does the same work: `fast-bmp` and `@nktkas/bmp` return three bytes per pixel for 24-bit files, the others four.
 
-The files come from `files.mjs`, which builds them byte by byte, so no library decides what is right. `libraries.mjs` shows how each one is called.
+## Run it yourself
+
+```bash
+pnpm bench
+```
+
+It takes about 30 seconds. Each library runs in its own process, and the best of all calls within 400 ms counts. [files.mjs](https://github.com/Huh-David/bmp-js/blob/master/bench/files.mjs) builds the test files byte by byte, so no library decides what is right. [libraries.mjs](https://github.com/Huh-David/bmp-js/blob/master/bench/libraries.mjs) shows how each one is called.

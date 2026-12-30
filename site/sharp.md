@@ -1,52 +1,57 @@
-# Sharp Adapter
+# Use with sharp
 
-Use the optional subexport `@huh-david/bmp-js/sharp` to bridge BMP data into Sharp without manual format juggling.
-
-## Install
+[sharp](https://sharp.pixelplumbing.com) converts and resizes images, but the version from npm cannot read or write BMP. The adapter closes that gap.
 
 ```bash
-pnpm add sharp
+npm install @huh-david/bmp-js sharp
 ```
 
-`sharp` is optional for the core package and only needed when you use this adapter.
-
-## API
-
-- `isBmp(input)`
-- `decodeForSharp(input)`
-- `toSharpInput(input)` (compatibility alias of `decodeForSharp`)
-- `sharpFromBmp(input, sharpModule?)`
-- `sharpFromBmp({ input, sharp })`
-- `encodeFromSharp({ data, info }, options?)`
-- `encodeFromSharp({ data, width, height, channels }, options?)`
-- `encodeFromSharp(data, info, options?)`
-
-## BMP -> Sharp -> PNG
+## BMP to PNG, JPEG or WebP
 
 ```ts
-import sharp from "sharp";
 import { sharpFromBmp } from "@huh-david/bmp-js/sharp";
+import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 
-const png = await sharpFromBmp(bmpBytes, sharp).resize(800).png().toBuffer();
+const image = sharpFromBmp(await readFile("photo.bmp"), sharp);
+
+await image.resize(800).png().toFile("photo.png");
 ```
 
-## Sharp raw -> BMP
+`sharpFromBmp` returns a normal sharp image, so everything sharp can do works from there.
+
+## Accept BMP next to other formats
 
 ```ts
-import sharp from "sharp";
-import { encodeFromSharp } from "@huh-david/bmp-js/sharp";
+import { isBmp, sharpFromBmp } from "@huh-david/bmp-js/sharp";
 
-const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-
-const bmp = encodeFromSharp({ data, info }, { bitDepth: 32 });
+const image = isBmp(upload) ? sharpFromBmp(upload, sharp) : sharp(upload);
 ```
 
-## Behavior
+For uploads you can lower the size limit: `sharpFromBmp({ input: upload, sharp, maxPixels: 20_000_000 })`.
 
-- Adapter decode output is normalized to `RGBA` and `raw.channels = 4`.
-- `decodeForSharp` returns `raw` and `info` aliases for Sharp ergonomics.
-- `encodeFromSharp` supports `channels` `3` and `4` only.
-- Default encode depth is data-preserving:
-  - `channels=3` -> `24-bit`
-  - `channels=4` -> `32-bit`
-- Non-BMP input to decode helpers throws a clear error.
+## Write a BMP
+
+```ts
+import { encodeFromSharp } from "@huh-david/bmp-js/sharp";
+import { writeFile } from "node:fs/promises";
+import sharp from "sharp";
+
+const raw = await sharp("photo.png").raw().toBuffer({ resolveWithObject: true });
+
+await writeFile("photo.bmp", encodeFromSharp(raw));
+```
+
+Images with three channels become 24-bit files, images with four channels 32-bit files. `encodeFromSharp(raw, { bitDepth: 24 })` sets the depth yourself.
+
+## All functions
+
+| Function                                    | Result                                                        |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| `isBmp(input)`                              | `true` if the bytes start like a BMP file                     |
+| `sharpFromBmp(input, sharp?)`               | a sharp image; loads the installed sharp if you pass none     |
+| `sharpFromBmp({ input, sharp, maxPixels })` | the same with a size limit                                    |
+| `decodeForSharp(input, { maxPixels }?)`     | `{ data, raw }` for `sharp(data, { raw })`                    |
+| `encodeFromSharp({ data, info }, options?)` | the BMP file; options are `bitDepth`, `topDown` and `palette` |
+
+`encodeFromSharp` also takes `(data, info, options?)` and `({ data, width, height, channels }, options?)`. `toSharpInput` is the old name of `decodeForSharp`.

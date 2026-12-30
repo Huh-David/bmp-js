@@ -1,41 +1,24 @@
-# Compatibility
+# Formats
 
-## Runtime
+| Bits per pixel | Read                             | Write |
+| -------------- | -------------------------------- | ----- |
+| 1              | yes                              | yes   |
+| 4              | yes, also RLE4                   | yes   |
+| 8              | yes, also RLE8                   | yes   |
+| 16             | yes, also RGB565 and other masks | yes   |
+| 24             | yes                              | yes   |
+| 32             | yes, also with masks and alpha   | yes   |
 
-- Node.js: `>=22`
-- Package formats: ESM + CommonJS
-- Types: bundled `.d.ts` declarations
+Files with OS/2 core, Windows INFO, V4 and V5 headers can be read, with the top or the bottom row first. Files are written with an INFO header and without compression.
 
-## Decode Support
+## Not supported
 
-| Feature                      | Status    |
-| ---------------------------- | --------- |
-| 1-bit BMP                    | Supported |
-| 4-bit BMP                    | Supported |
-| 8-bit BMP                    | Supported |
-| 15-bit BMP                   | Supported |
-| 16-bit BMP                   | Supported |
-| 24-bit BMP                   | Supported |
-| 32-bit BMP                   | Supported |
-| RLE4                         | Supported |
-| RLE8                         | Supported |
-| CORE/INFO/V4/V5 DIB handling | Supported |
+- JPEG or PNG data inside a BMP, and the OS/2 compressions RLE24 and Huffman. `decode` throws for them.
+- Color profiles in V4 and V5 headers. They are ignored.
+- Writing RLE compression.
 
-## Encode Support
+A 16-bit pixel has 5 bits per color, and `decode` fills the rest with zeros. White therefore becomes 248 instead of 255, as in `bmp-js`.
 
-| Feature                                       | Status    |
-| --------------------------------------------- | --------- |
-| 1-bit output                                  | Supported |
-| 4-bit output                                  | Supported |
-| 8-bit output                                  | Supported |
-| 16-bit output                                 | Supported |
-| 24-bit output                                 | Supported |
-| 32-bit output                                 | Supported |
-| Orientation control (`top-down`, `bottom-up`) | Supported |
-| Palette-aware indexed output                  | Supported |
+## Where it runs
 
-## Guarantees
-
-- Fixture-backed decoding and encoding behavior.
-- Quality gate in CI via `pnpm check` on clean checkout.
-- Changeset-based releases with changelog tracking and provenance publishing.
+Node.js 22 or newer, as an ES module and with `require`. The main package uses no Node.js modules and is tested in a browser as well; the [sharp adapter](/sharp) is for Node.js only. TypeScript types are included.
