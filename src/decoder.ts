@@ -11,6 +11,7 @@ const BI_ALPHABITFIELDS = 6;
 
 type IndexedBitDepth = 1 | 4 | 8;
 
+/** @internal Use `decode`; exported for compatibility. */
 class BmpDecoder implements DecodedBmp {
   private readonly bytes: Uint8Array;
   private readonly view: DataView;

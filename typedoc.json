@@ -1,6 +1,6 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "entryPoints": ["src/public-api.ts"],
+  "entryPoints": ["src/index.ts"],
   "plugin": ["typedoc-plugin-markdown"],
   "out": "site/api/reference",
   "readme": "none",

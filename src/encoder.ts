@@ -32,6 +32,7 @@ function normalizeEncodeOptions(qualityOrOptions?: number | EncodeOptions): Reso
   };
 }
 
+/** @internal Use `encode`; exported for compatibility. */
 class BmpEncoder {
   private readonly pixelData: Uint8Array;
   private readonly width: number;
