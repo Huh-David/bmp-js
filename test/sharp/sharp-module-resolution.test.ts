@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -73,51 +73,37 @@ describe("optional sharp peer resolution", () => {
   );
 });
 
-describe("SharpModuleLoadError", () => {
-  it.skipIf(!existsSync(distSharpEsm))("keeps its public shape and carries a cause", async () => {
-    const mod = await import(pathToFileURL(distSharpEsm).href);
-    const error = new mod.SharpModuleLoadError(undefined, { cause: new Error("boom") });
+describe("missing sharp", () => {
+  // A copy of dist outside the repository has no node_modules above it, like an install without sharp.
+  it.skipIf(!existsSync(distSharpEsm)).each([
+    ["ESM", "index.js", "module"],
+    ["CJS", "index.cjs", "commonjs"],
+  ])("reports SharpModuleLoadError with the original cause from %s", (_format, entry, type) => {
+    const dir = mkdtempSync(join(tmpdir(), "bmp-js-without-sharp-"));
 
-    expect(error).toBeInstanceOf(Error);
-    expect(error.name).toBe("SharpModuleLoadError");
-    expect(error.message).toContain("sharp");
-    expect((error.cause as Error).message).toBe("boom");
-  });
+    try {
+      cpSync(resolve(process.cwd(), "dist"), join(dir, "dist"), { recursive: true });
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }));
 
-  it.skipIf(!existsSync(distSharpEsm))(
-    "attaches the real MODULE_NOT_FOUND error when sharp is unresolvable",
-    () => {
-      // Resolution failure is provoked with a bare specifier that cannot exist,
-      // exercising the same catch block that wraps a missing optional peer.
-      const script = `
+      const file = join(dir, "dist/sharp", entry);
+      const load =
+        type === "module"
+          ? `await import(${JSON.stringify(pathToFileURL(file).href)})`
+          : `createRequire(import.meta.url)(${JSON.stringify(file)})`;
+      const output = runInForeignCwd(`
         import { createRequire } from "node:module";
-        const require = createRequire(${JSON.stringify(pathToFileURL(distSharpEsm).href)});
-        const mod = await import(${JSON.stringify(pathToFileURL(distSharpEsm).href)});
-        let caught;
+        import { readFileSync } from "node:fs";
+        const mod = ${load};
         try {
-          require("sharp-does-not-exist-" + Date.now());
+          mod.sharpFromBmp(readFileSync(${JSON.stringify(fixture)}));
         } catch (error) {
-          caught = new mod.SharpModuleLoadError(undefined, { cause: error });
+          console.log(error instanceof mod.SharpModuleLoadError, error.name, error.cause?.code);
         }
-        console.log(JSON.stringify({
-          name: caught.name,
-          hasCause: caught.cause !== undefined,
-          code: caught.cause?.code,
-          mentionsCause: caught.message.includes("cause"),
-        }));
-      `;
+      `);
 
-      const parsed = JSON.parse(runInForeignCwd(script)) as {
-        name: string;
-        hasCause: boolean;
-        code: string;
-        mentionsCause: boolean;
-      };
-
-      expect(parsed.name).toBe("SharpModuleLoadError");
-      expect(parsed.hasCause).toBe(true);
-      expect(parsed.code).toBe("MODULE_NOT_FOUND");
-      expect(parsed.mentionsCause).toBe(true);
-    },
-  );
+      expect(output).toBe("true SharpModuleLoadError MODULE_NOT_FOUND");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

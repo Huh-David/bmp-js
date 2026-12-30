@@ -240,4 +240,65 @@ describe("sharp adapter", () => {
     expect(parseHeader(fromPositional).bitPP).toBe(32);
     expect(parseHeader(fromFlat).bitPP).toBe(32);
   });
+
+  it("turns RGB input into opaque pixels in the right channel order", () => {
+    const bmp = encodeFromSharp(
+      { data: new Uint8Array([1, 2, 3, 4, 5, 6]), info: { width: 2, height: 1, channels: 3 } },
+      { bitDepth: 32 },
+    );
+
+    expect(Array.from(decode(bmp, { toRGBA: true }).data)).toEqual([1, 2, 3, 255, 4, 5, 6, 255]);
+  });
+
+  it("writes bottom-up files unless topDown is set", () => {
+    const image = { data: new Uint8Array(8), info: { width: 1, height: 2, channels: 4 } };
+
+    expect(parseHeader(encodeFromSharp(image)).height).toBe(2);
+    expect(parseHeader(encodeFromSharp(image, { topDown: false })).height).toBe(2);
+    expect(parseHeader(encodeFromSharp(image, { topDown: true })).height).toBe(-2);
+  });
+
+  it("produces the same file from all three argument forms", () => {
+    const data = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    const info = { width: 1, height: 2, channels: 4 };
+    const options = { bitDepth: 24, topDown: true } as const;
+    const expected = encodeFromSharp({ data, info }, options);
+
+    expect(parseHeader(expected)).toMatchObject({ bitPP: 24, height: -2 });
+    expect(encodeFromSharp({ data, ...info }, options)).toEqual(expected);
+    expect(encodeFromSharp(data, info, options)).toEqual(expected);
+    expect(encodeFromSharp(data.buffer, info, options)).toEqual(expected);
+  });
+
+  it.each([
+    [{ width: 0, height: 1, channels: 4 }, "info.width must be a positive integer."],
+    [{ width: 1, height: 1.5, channels: 4 }, "info.height must be a positive integer."],
+  ])("rejects the dimensions of %o", (info, message) => {
+    expect(() => encodeFromSharp(new Uint8Array(4), info)).toThrow(message);
+  });
+
+  it("rejects raw data without a description", () => {
+    // @ts-expect-error JavaScript callers can leave the info out.
+    expect(() => encodeFromSharp(new Uint8Array(4))).toThrow(InvalidSharpRawInputError);
+  });
+
+  it("answers false instead of throwing for values that are no bytes", () => {
+    expect([undefined, null, "BM", -1, {}].map((value) => isBmp(value))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it.skipIf(!sharpModule)("finds the installed sharp when none is passed", async () => {
+    const fixture = readFileSync(join(fixturesDir, "bit24.bmp"));
+    const { width, height } = await sharpFromBmp({ input: fixture }).metadata();
+
+    expect({ width, height }).toEqual({
+      width: decode(fixture).width,
+      height: decode(fixture).height,
+    });
+  });
 });
