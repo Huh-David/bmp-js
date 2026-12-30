@@ -18,7 +18,7 @@ With CommonJS, `require("@huh-david/bmp-js")` has `decode` and `encode` as befor
 
 ## What is different
 
-- **Node.js:** version 22 or newer.
+- **Node.js:** 22, 24 or 26. Older versions back to 16 also run it, without official support.
 - **Alpha:** files without transparency get an alpha of 255. `bmp-js` returns 0, which makes the picture invisible wherever alpha counts. Remove code that corrects this.
 - **Result type:** `data` is a `Uint8Array`, not a `Buffer`. Where you need a `Buffer`, use `Buffer.from(data.buffer, data.byteOffset, data.byteLength)`.
 - **Colors:** files with a V5 header, RGB565 pixels or RLE compression come out right.

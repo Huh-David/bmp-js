@@ -5,7 +5,7 @@ This file defines repository-specific guidance for coding agents and contributor
 ## Project Overview
 
 - Package: `@huh-david/bmp-js`
-- Runtime: Node.js `>=22`
+- Runtime: the maintained Node.js LTS versions (22, 24, 26) are supported and needed for development. `engines` allows `>=16` so that packages like tesseract.js can depend on this one; `pnpm test:old-node` checks that the build runs there
 - Language: TypeScript
 - Module outputs: dual ESM + CommonJS (via `tsdown`)
 - Public API: `encode` and `decode`

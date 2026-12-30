@@ -21,4 +21,6 @@ A 16-bit pixel has 5 bits per color, and `decode` fills the rest with zeros. Whi
 
 ## Where it runs
 
-Node.js 22 or newer, as an ES module and with `require`. The main package uses no Node.js modules and is tested in a browser as well; the [sharp adapter](/sharp) is for Node.js only. TypeScript types are included.
+Node.js 22, 24 and 26, the versions that still get security updates, as an ES module and with `require`. The main package uses no Node.js modules and is tested in a browser as well; the [sharp adapter](/sharp) is for Node.js only. TypeScript types are included.
+
+The package also installs and runs on Node.js 16, 18 and 20, for projects that cannot move yet. Those versions no longer get security updates, so use a supported one if you can.

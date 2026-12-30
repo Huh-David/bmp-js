@@ -1,6 +1,6 @@
 # Quickstart
 
-You need Node.js 22 or newer.
+Use Node.js 22, 24 or 26. Older versions back to 16 [work too](/compatibility), but no longer get security updates.
 
 ::: code-group
 
